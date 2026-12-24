@@ -3,25 +3,45 @@ on:
   workflow_dispatch:
   push:
     branches: ['feature/apple-clients', main]
-    paths: ['apple/**', '.github/workflows/apple.yml', 'crates/deepcut-apple/**', 'Cargo.lock']
+    paths: ['apple/**', '.github/workflows/apple.yml', 'crates/**', 'vendor/**', 'Cargo.*', 'rust-toolchain.toml', '.cargo/**']
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  personal:
+  devices:
     runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check Apple SDKs and simulator runtimes
+          fetch-depth: 0
+      - name: Build iPhone, iPad and Apple TV
         run: |
           xcodebuild -version
-          xcodebuild -showsdks
+          bash apple/build-device.sh DeepCut
+          bash apple/build-device.sh DeepCutTV
+      - name: Check pairing and build the Mac helper
+        run: |
+          swiftc -swift-version 5 apple/Shared/Home.swift apple/Host/Shelf.swift apple/Tests/HomeCheck.swift -o "$RUNNER_TEMP/HomeCheck"
+          "$RUNNER_TEMP/HomeCheck"
+          bash apple/build-home.sh
+      - name: Reuse the engine only when the Rust sources match a successful build on this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list --branch "$GITHUB_REF_NAME" --event push --status success --limit 20 --json name,databaseId,headSha --jq '[.[] | select(.name=="Apple builds")]')
+          rev=$(jq -r '.[0].headSha // empty' <<< "$previous")
+          if [[ -n "$rev" ]] && git merge-base --is-ancestor "$rev" HEAD && git diff --quiet "$rev" HEAD -- Cargo.lock Cargo.toml .cargo rust-toolchain.toml crates vendor; then
+            gh run download "$(jq -r '.[0].databaseId' <<< "$previous")" -n device-engine -D "$RUNNER_TEMP/reuse" || exit 0
+            mkdir -p target/aarch64-apple-ios/release
+            cp "$RUNNER_TEMP/reuse/libdeepcut_apple.a" target/aarch64-apple-ios/release/
+          fi
       - name: Build the on-device engine
+        if: hashFiles('target/aarch64-apple-ios/release/libdeepcut_apple.a') == ''
         env:
           CARGO_PROFILE_RELEASE_LTO: 'false'
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
@@ -34,4 +54,12 @@ jobs:
           name: device-engine
           path: target/aarch64-apple-ios/release/libdeepcut_apple.a
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
+      - name: Link the personal iPhone and iPad app with Rust
+        run: bash apple/build-device.sh DeepCutPersonal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: DeepCut-Apple-unsigned
+          path: target/apple/*
+          if-no-files-found: error
+          retention-days: 14
