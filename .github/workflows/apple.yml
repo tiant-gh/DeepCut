@@ -1,0 +1,30 @@
+name: Apple builds
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/apple-clients', main]
+    paths: ['apple/**', '.github/workflows/apple.yml', 'crates/deepcut-apple/**', 'Cargo.lock']
+permissions:
+  contents: read
+
+jobs:
+  personal:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check Apple SDKs and simulator runtimes
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun simctl list runtimes
+      - name: Build the on-device engine
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: '1'
+        run: |
+          rustup target add aarch64-apple-ios
+          cargo build --locked -p deepcut-apple --target aarch64-apple-ios --release
