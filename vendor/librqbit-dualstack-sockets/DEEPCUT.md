@@ -1,0 +1,1 @@
+librqbit-dualstack-sockets 0.7.0 from crates.io (Apache-2.0). On Apple targets use the existing macOS interface-index binding implementation and tests. The Linux socket name API is unavailable on iOS. See src/bind_device.rs and src/bind_device/tests.rs.

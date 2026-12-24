@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "src-tauri"]
-exclude = ["vendor/librqbit-dht", "vendor/librqbit-tracker-comms", "vendor/tokio-wireguard"]
+exclude = ["vendor/librqbit-dualstack-sockets", "vendor/librqbit-dht", "vendor/librqbit-tracker-comms", "vendor/tokio-wireguard"]
 
 [workspace.package]
 version = "0.6.0"
@@ -131,6 +131,8 @@ panic = "unwind" # Required so FFI callbacks can catch panics at the C boundary.
 strip = "symbols"
 
 [patch.crates-io]
+# Use interface indices on iOS as well as macOS.
+librqbit-dualstack-sockets = { path = "vendor/librqbit-dualstack-sockets" }
 # librqbit's DHT node, vendored for scoped transports and Windows datagram-error handling (see
 # vendor/librqbit-dht/TORRENTPLAYER.md). Used by librqbit and torrentplayer-swarm alike.
 librqbit-dht = { path = "vendor/librqbit-dht" }

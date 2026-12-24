@@ -1210,6 +1210,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "deepcut-apple"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "tokio",
+ "torrentplayer-search",
+ "torrentplayer-stream",
+ "torrentplayer-torrent",
+]
+
+[[package]]
 name = "defmt"
 version = "0.3.101"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3077,8 +3091,6 @@ dependencies = [
 [[package]]
 name = "librqbit-dualstack-sockets"
 version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7189f1ff66ca75055137a38b062ba7df9691d071b7172e5090997c62eb4b4de"
 dependencies = [
  "axum",
  "backon",
