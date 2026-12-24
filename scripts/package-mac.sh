@@ -14,7 +14,8 @@ bin="$bundle/Contents/MacOS"
 lipo -create "$app/Contents/MacOS/DeepCut" target/x86_64-apple-darwin/release/bundle/macos/DeepCut.app/Contents/MacOS/DeepCut -output "$bin/DeepCut"
 lipo -create src-tauri/binaries/torrentplayer-ffmpeg-{aarch64,x86_64}-apple-darwin -output "$bin/torrentplayer-ffmpeg"
 for binary in "$bin/DeepCut" "$bin/torrentplayer-ffmpeg"; do
-  lipo -verify_arch arm64 x86_64 "$binary"
+  archs=$(lipo -archs "$binary")
+  [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || { echo "Unexpected architectures: $archs" >&2; exit 1; }
 done
 codesign -f -s - --timestamp=none "$bin/torrentplayer-ffmpeg"
 codesign -f -s - --timestamp=none "$bundle"
