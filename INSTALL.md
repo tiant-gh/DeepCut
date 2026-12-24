@@ -25,13 +25,13 @@ Get **SHA256SUMS.txt** from the **same release**. Compare the entire hash beside
 Mac, in Terminal:
 
 ```sh
-shasum -a 256 "$HOME/Downloads/DeepCut-0.5.0-macOS-universal.dmg"
+shasum -a 256 "$HOME/Downloads/DeepCut-0.6.0-macOS-universal.dmg"
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "$env:USERPROFILE\Downloads\DeepCut-0.5.0-Windows-x64-Setup.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath "$env:USERPROFILE\Downloads\DeepCut-0.6.0-Windows-x64-Setup.exe"
 ```
 
 If the hashes differ, don’t open the file. Download it again from [DeepCut releases](https://github.com/tiant-gh/DeepCut/releases).

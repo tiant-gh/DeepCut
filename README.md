@@ -2,7 +2,7 @@
 
 DeepCut is a free, open-source movie and TV player for Mac and Windows. Open a torrent, press **Play**, and start watching as soon as enough of the video has arrived. The download continues in the background while DeepCut is open. Come back tomorrow and the same poster takes you right back to where you stopped.
 
-[**Download for Mac**](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-macOS-universal.dmg) · [**Download for Windows**](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-Windows-x64-Setup.exe) · [All releases](https://github.com/tiant-gh/DeepCut/releases) · [Install with an agent](INSTALL.md#installing-with-an-agent)
+[**Download for Mac**](https://github.com/tiant-gh/DeepCut/releases/download/v0.6.0/DeepCut-0.6.0-macOS-universal.dmg) · [**Download for Windows**](https://github.com/tiant-gh/DeepCut/releases/download/v0.6.0/DeepCut-0.6.0-Windows-x64-Setup.exe) · [All releases](https://github.com/tiant-gh/DeepCut/releases) · [Install with an agent](INSTALL.md#installing-with-an-agent)
 
 ![DeepCut Library with Tears of Steel ready to resume and five posters showing offline and downloading titles](docs/images/library.jpg)
 
@@ -10,24 +10,24 @@ DeepCut is a free, open-source movie and TV player for Mac and Windows. Open a t
 
 Choose one installer. You don’t need a GitHub account, a separate torrent client, or any developer tools.
 
-| Computer | Download DeepCut 0.5.0 | What to do |
+| Computer | Download DeepCut 0.6.0 | What to do |
 | --- | --- | --- |
-| Mac · macOS 12 or later · Apple silicon or Intel | [Mac disk image](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-macOS-universal.dmg) | Open the image, drag **DeepCut** to **Applications**, eject the image, then open DeepCut from Applications. |
-| Windows 10 or 11 · x64 | [Windows setup](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-Windows-x64-Setup.exe) | Run setup, then open **DeepCut** from Start. Stay online in case setup needs to install Microsoft WebView2. |
+| Mac · macOS 12 or later · Apple silicon or Intel | [Mac disk image](https://github.com/tiant-gh/DeepCut/releases/download/v0.6.0/DeepCut-0.6.0-macOS-universal.dmg) | Open the image, drag **DeepCut** to **Applications**, eject the image, then open DeepCut from Applications. |
+| Windows 10 or 11 · x64 | [Windows setup](https://github.com/tiant-gh/DeepCut/releases/download/v0.6.0/DeepCut-0.6.0-Windows-x64-Setup.exe) | Run setup, then open **DeepCut** from Start. Stay online in case setup needs to install Microsoft WebView2. |
 
 **First launch:** macOS may block the app because it’s ad hoc signed and not notarized. Windows may warn about an unknown publisher because the installer is unsigned. [Check your download or get help opening the app](INSTALL.md).
 
 ## Watch your first film
 
 1. Open **Discovery**. Try *Sintel*, a short film from the Blender Foundation, in **Open Films & Classics**. You can also paste a magnet link into search or drop a `.torrent` file onto the window.
-2. Choose **Play** to watch now or the download arrow to save for later. If there are several versions, compare the picture quality, size, and number of people sharing each one.
-3. Open **Library** to resume watching. A progress bar means the file is downloading. A download icon on the poster means it’s available offline. For a series, select the poster to choose a season and episode.
+2. Choose **Play** to watch now or the download arrow to save for later. If there are several versions, compare the audio language, picture quality, file size, and number of people sharing each one.
+3. Open **Library** to resume watching. A ring shows the download and turns into a checkmark when the title is available offline. The horizontal bar shows how much you’ve watched. For a series, select the poster to choose a season and episode.
 
 | Find a version that fits | See how much is left |
 | --- | --- |
 | [![Discovery comparing three sample releases of Sintel](docs/images/search.jpg)](docs/images/search.jpg) | [![Sintel download details with Resume and Pause Download controls](docs/images/details.jpg)](docs/images/details.jpg) |
 
-DeepCut looks for English subtitles automatically. Open **CC** in the player to choose a different language, adjust timing, or change the text size and background. The meter beside Settings shows active transfers and data usage.
+DeepCut looks for English subtitles automatically. Open **CC** in the player to choose a different language, adjust timing, or change the text size and background. On a Mac, select **AirPlay** to watch a finished download on a compatible TV. The meter beside Settings shows active transfers and data usage.
 
 **Where your files go.** Downloads, history, and preferences stay on this computer. Choose a folder in **Settings → Storage**. Deleting a download from DeepCut also removes its saved files. [Read the user guide](README-DEEPCUT.md) for storage, subtitle sync, sharing, and privacy controls.
 

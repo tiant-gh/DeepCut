@@ -7,6 +7,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- Send completed videos from a Mac to an AirPlay receiver, with support for selected subtitles and a temporary playback copy for formats such as MKV.
+- Filter search results by audio language. Distinguish language hints in listings from track tags read directly from a preview file.
+- See synopses and ratings for matched titles in Library.
+
+### Changed
+
+- Download rings turn into checkmarks when files are available offline. Horizontal bars show viewing progress. A series poster reflects downloads across its episodes.
+
+### Fixed
+
+- Improved playback of MKV files with AAC audio on Mac.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
@@ -787,7 +803,8 @@ The first public preview: stream any torrent, video or audio, and skip to any mo
   never unmuted. It now mutes only when the autoplay policy refuses sound, then shows a "click
   to unmute" button. Interruptions are retried with the sound unchanged.
 
-[Unreleased]: https://github.com/tiant-gh/DeepCut/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tiant-gh/DeepCut/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/tiant-gh/DeepCut/releases/tag/v0.6.0
 [0.5.0]: https://github.com/tiant-gh/DeepCut/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tiant-gh/DeepCut/releases/tag/0.4.0
 [0.3.3]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.2...v0.3.3
