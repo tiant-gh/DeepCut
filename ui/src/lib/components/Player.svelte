@@ -141,6 +141,164 @@
   const PROGRESS_REPEAT_MS = 30_000;
 
   let video: HTMLVideoElement | undefined = $state();
+  type AirAction =
+    | 'pick'
+    | 'poll'
+    | 'handoff'
+    | 'play'
+    | 'pause'
+    | 'seek'
+    | 'volume'
+    | 'speed'
+    | 'stop'
+    | 'captions';
+  type AirStatus = { state: number; position: number; duration: number; missing_track?: number };
+  let airPlaying = $state(false);
+  let preparingAirPlay = $state(false);
+  let airPlayNotice = $state('');
+  let airPlayTimer: ReturnType<typeof setTimeout> | undefined;
+  let routePoll: ReturnType<typeof setTimeout> | undefined;
+  let prepareTimer: ReturnType<typeof setTimeout> | undefined;
+  let routeRevision = 0;
+  let pickerPending = $state(false);
+  let sentTrack = '';
+  let missingTrack = false;
+  let updatingCaptions = $state(false);
+  let routeActive = false;
+  const canAirPlay = $derived(document.documentElement.classList.contains('mac') && !audio);
+
+  function airMessage(text: string): void {
+    clearTimeout(airPlayTimer);
+    airPlayNotice = text;
+    airPlayTimer = setTimeout(() => {
+      airPlayNotice = '';
+    }, 8000);
+  }
+
+  function airCall(action: AirAction, value = 0, x = 0, y = 0): Promise<AirStatus> {
+    const playing = !paused || seekHolding || (!firstFrameSeen && !!playbackError);
+    const selection = action === 'pick' || action === 'captions' ? airSelection : null;
+    if (selection) sentTrack = selection.key;
+    return invoke<AirStatus>('airplay_movie', {
+      streamId: stream.streamId,
+      control: {
+        action,
+        value,
+        x,
+        y,
+        volume: muted ? 0 : volume,
+        speed: playing ? rate : -rate,
+        track: selection?.track,
+        captions: selection?.captions,
+      },
+    });
+  }
+
+  function finishAirPlay(finished = false): void {
+    ++routeRevision;
+    clearTimeout(routePoll);
+    clearTimeout(prepareTimer);
+    preparingAirPlay = pickerPending = routeActive = false;
+    updatingCaptions = missingTrack = false;
+    sentTrack = '';
+    if (!airPlaying || !video) return;
+    report();
+    airPlaying = false;
+    if (Number.isFinite(video.duration)) {
+      duration = video.duration;
+      video.currentTime = Math.min(currentTime, duration);
+    }
+    if (finished) {
+      paused = true;
+      onPauseChange?.(true);
+      ended = true;
+      onEnded?.();
+    } else if (!paused && !playbackError) {
+      void startPlaying();
+    } else {
+      paused = true;
+      onPauseChange?.(true);
+    }
+    poke();
+  }
+
+  function stopAirPlay(): void {
+    void airCall('stop').catch(() => undefined);
+    finishAirPlay();
+  }
+
+  async function sendAir(action: AirAction, value = 0, x = 0, y = 0): Promise<void> {
+    const revision = ++routeRevision;
+    clearTimeout(routePoll);
+    const live = () => !destroyed && routeRevision === revision;
+    try {
+      let result = await airCall(action, value, x, y);
+      if (!live()) return;
+      clearTimeout(prepareTimer);
+      preparingAirPlay = pickerPending = false;
+      if (result.state === 2 && video) {
+        // Keep the movie running while the picker is open. Seek at handoff,
+        // not when the user first clicked, which may be minutes earlier.
+        const at = video.currentTime || (!resumed ? startAt : 0);
+        const handoff = airCall('handoff', at);
+        airPlaying = true;
+        currentTime = at;
+        gate.cancel();
+        seekHolding = false;
+        clearTimeout(seekHoldTimer);
+        ++playRequest;
+        video.pause();
+        dismissChip();
+        result = await handoff;
+        if (!live()) return;
+      }
+      if (result.state === 3 || result.state === 4) {
+        if (result.missing_track && !missingTrack)
+          airMessage(
+            'This embedded subtitle track isn’t available on AirPlay. Try a subtitle file or online subtitles.',
+          );
+        missingTrack = !!result.missing_track;
+        const nowPaused = result.state === 4;
+        if (paused !== nowPaused) onPauseChange?.(nowPaused);
+        paused = nowPaused;
+        ended = false;
+        currentTime = result.position;
+        if (result.duration > 0) duration = result.duration;
+        onTime?.(currentTime, duration);
+      } else if (result.state !== 1) {
+        if (airPlaying && result.position > 0) currentTime = result.position;
+        finishAirPlay(result.state === 5);
+        if (result.state < 0)
+          airMessage(
+            result.state === -2
+              ? 'AirPlay stopped responding. Try reconnecting to the TV.'
+              : 'AirPlay couldn’t start this video.',
+          );
+        return;
+      }
+      routePoll = setTimeout(() => void sendAir('poll'), airPlaying ? 450 : 250);
+    } catch (reason) {
+      if (!live()) return;
+      stopAirPlay();
+      airMessage(errorMessage(reason));
+    }
+  }
+
+  function chooseAirPlay(rect: DOMRect): void {
+    if (!video || pickerPending || destroyed) return;
+    menuOpen = subtitleMenuOpen = false;
+    airPlayNotice = '';
+    pickerPending = routeActive = true;
+    prepareTimer = setTimeout(() => {
+      preparingAirPlay = true;
+    }, 650);
+    void sendAir(
+      'pick',
+      airPlaying ? currentTime : video.currentTime,
+      (rect.x + rect.width / 2) / window.innerWidth,
+      (rect.y + rect.height / 2) / window.innerHeight,
+    );
+  }
   let container: HTMLDivElement | undefined = $state();
   let capture = $state(true);
   let sampleAfter = 3;
@@ -392,7 +550,9 @@
   const seeking = $derived(seekHolding && firstFrameSeen);
 
   const controlsVisible = $derived(
-    recentlyActive ||
+    airPlaying ||
+      preparingAirPlay ||
+      recentlyActive ||
       paused ||
       overControls ||
       scrubbing ||
@@ -411,15 +571,19 @@
    */
   const blocked = $derived(seeking || loading !== null ? pausedMessage(network) : null);
   const status = $derived(
-    playbackError ?? blocked ?? (seeking ? 'Seeking…' : null) ?? loading?.text ?? null,
+    airPlaying
+      ? null
+      : (playbackError ?? blocked ?? (seeking ? 'Seeking…' : null) ?? loading?.text ?? null),
   );
   /** What screen readers hear: the same, without the figures that change every second. */
   const spokenStatus = $derived(
-    playbackError ??
-      blocked ??
-      (seeking ? 'Seeking…' : null) ??
-      loading?.spoken ??
-      (needsClick ? START_HINT : ''),
+    airPlaying
+      ? 'AirPlay'
+      : (playbackError ??
+          blocked ??
+          (seeking ? 'Seeking…' : null) ??
+          loading?.spoken ??
+          (needsClick ? START_HINT : '')),
   );
 
   function poke(): void {
@@ -435,9 +599,15 @@
     if (!video || destroyed) {
       return;
     }
-    const known = Number.isFinite(video.duration) ? video.duration : null;
-    lastReport = { position: video.currentTime, duration: known, at: performance.now() };
-    reportPlayback(stream.streamId, video.currentTime, known).catch(() => undefined);
+    const known = Number.isFinite(duration) ? duration : null;
+    lastReport = {
+      position: airPlaying ? currentTime : video.currentTime,
+      duration: known,
+      at: performance.now(),
+    };
+    reportPlayback(stream.streamId, airPlaying ? currentTime : video.currentTime, known).catch(
+      () => undefined,
+    );
   }
 
   /**
@@ -450,8 +620,8 @@
       video &&
       reportDue(
         lastReport,
-        video.currentTime,
-        Number.isFinite(video.duration) ? video.duration : null,
+        airPlaying ? currentTime : video.currentTime,
+        Number.isFinite(duration) ? duration : null,
         performance.now(),
         PROGRESS_REPEAT_MS,
       )
@@ -467,8 +637,8 @@
     }
     return reportPlayback(
       stream.streamId,
-      video.currentTime,
-      Number.isFinite(video.duration) ? video.duration : null,
+      airPlaying ? currentTime : video.currentTime,
+      Number.isFinite(duration) ? duration : null,
     );
   }
 
@@ -535,6 +705,10 @@
    * unchanged; only an autoplay refusal mutes, and then the "unmute" button shows.
    */
   async function startPlaying(): Promise<void> {
+    if (airPlaying) {
+      await sendAir('play');
+      return;
+    }
     if (!video) {
       return;
     }
@@ -565,6 +739,10 @@
 
   /** A deliberate pause: an interrupted start must not resume playback. */
   function pauseVideo(): void {
+    if (airPlaying) {
+      void sendAir('pause');
+      return;
+    }
     playRequest += 1;
     video?.pause();
   }
@@ -671,6 +849,60 @@
   let syncRetries = 0;
   let selection = 0;
 
+  function adjustedCues(parsed: SubtitleCues, timing: Timing) {
+    return parsed.cues
+      .map((cue) => ({
+        startMs: Math.max(0, Math.round(cue.startMs * timing.rate) + timing.offset),
+        endMs: Math.round(cue.endMs * timing.rate) + timing.offset,
+        text: cue.text,
+      }))
+      .filter((c) => c.endMs > c.startMs);
+  }
+
+  // WebKit's text overlay is local to this window. Send a complete, retimed
+  // track for files/online captions, or select the in-band option by index.
+  const airSelection = $derived.by(() => {
+    const id = subtitle;
+    const parsed = id && originals.get(id);
+    const index = nativeOptions.findIndex((option) => option.id === id);
+    if (!id || !parsed)
+      return {
+        key: !id || index < 0 ? 'off' : id + ':' + String(index),
+        track: index + 1,
+        captions: null,
+      };
+    const timing = timings.get(id) ?? originalTiming;
+    const language = subtitleMenu.find((o) => o.id === id)?.language ?? '';
+    return {
+      key: [id, timing.offset, timing.rate, language].join(':'),
+      track: 1,
+      captions: { language, cues: adjustedCues(parsed, timing) },
+    };
+  });
+  $effect(() => {
+    if (!airPlaying || pickerPending || subtitleLoading || airSelection.key === sentTrack) return;
+    let active = true;
+    // A series of subtitle delay nudges only needs one new playback copy.
+    const timer = setTimeout(() => {
+      const notice = setTimeout(() => {
+        if (active) updatingCaptions = true;
+      }, 600);
+      void airCall('captions')
+        .catch((reason: unknown) => {
+          if (active) airMessage(errorMessage(reason));
+        })
+        .finally(() => {
+          clearTimeout(notice);
+          if (active) updatingCaptions = false;
+        });
+    }, 350);
+    return () => {
+      active = false;
+      updatingCaptions = false;
+      clearTimeout(timer);
+    };
+  });
+
   // Rebuild from original timestamps, so changes and Reset never accumulate rounding errors.
   function retime(id: string, timing: Timing) {
     const track = textTracks.get(id),
@@ -680,13 +912,7 @@
     const previous = track.mode;
     track.mode = 'hidden';
     for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue);
-    const adjusted = parsed.cues
-      .map((cue) => ({
-        startMs: Math.max(0, Math.round(cue.startMs * timing.rate) + timing.offset),
-        endMs: Math.round(cue.endMs * timing.rate) + timing.offset,
-        text: cue.text,
-      }))
-      .filter((c) => c.endMs > c.startMs);
+    const adjusted = adjustedCues(parsed, timing);
     addCues(track, adjusted);
     track.mode = previous;
   }
@@ -805,6 +1031,18 @@
   }
 
   let captionText = $state('');
+  // The local video is paused during handoff. Mirror the TV clock for
+  // receivers which do not render a separate text track.
+  const visibleCaption = $derived.by(() => {
+    if (!airPlaying) return captionText;
+    const cues = airSelection.captions?.cues;
+    if (!cues) return '';
+    const ms = currentTime * 1000;
+    return cues
+      .filter((cue) => cue.startMs <= ms && ms < cue.endMs)
+      .map((cue) => cue.text)
+      .join('\\n');
+  });
   $effect(() => {
     const track = subtitle ? textTracks.get(subtitle) : undefined;
     captionText = '';
@@ -1034,8 +1272,12 @@
   }
 
   function seekTo(fraction: number): void {
-    if (video && Number.isFinite(video.duration)) {
-      video.currentTime = Math.min(Math.max(fraction, 0), 1) * video.duration;
+    if (video && Number.isFinite(duration)) {
+      const target = Math.min(Math.max(fraction, 0), 1) * duration;
+      if (airPlaying) {
+        currentTime = target;
+        void sendAir('seek', target);
+      } else video.currentTime = target;
     }
   }
 
@@ -1055,10 +1297,10 @@
 
   function seekBy(secs: number): void {
     dismissChip();
-    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) {
+    if (!video || !Number.isFinite(duration) || duration <= 0) {
       return;
     }
-    video.currentTime = Math.min(Math.max(video.currentTime + secs, 0), video.duration);
+    seekTo(((airPlaying ? currentTime : video.currentTime) + secs) / duration);
     poke();
   }
 
@@ -1070,7 +1312,7 @@
     // The user's choice overrides any hold for a seek.
     gate.cancel();
     seekHolding = false;
-    if (video.paused) {
+    if (airPlaying ? paused : video.paused) {
       // The user pressed play, so sound is allowed now.
       if (autoMuted) {
         unmute();
@@ -1154,7 +1396,7 @@
     }
     menuOpen = false;
     subtitleMenuOpen = false;
-    resumeAfterSettings = video !== undefined && !video.paused;
+    resumeAfterSettings = airPlaying ? !paused : video !== undefined && !video.paused;
     pauseVideo();
     settingsSection = section;
   }
@@ -1307,7 +1549,11 @@
 
   onDestroy(() => {
     destroyed = true;
+    clearTimeout(prepareTimer);
+    clearTimeout(routePoll);
+    if (routeActive) void airCall('stop').catch(() => undefined);
     clearTimeout(autoTimer);
+    clearTimeout(airPlayTimer);
     playRequest += 1;
     converted?.destroy();
     forgetRestore();
@@ -1370,16 +1616,19 @@
     onclick={togglePlay}
     ondblclick={toggleFullscreen}
     onplay={() => {
+      if (airPlaying) return;
       paused = false;
       onPauseChange?.(false);
       ended = false;
     }}
     onpause={() => {
+      if (airPlaying) return;
       paused = true;
       onPauseChange?.(true);
       report();
     }}
     ontimeupdate={() => {
+      if (airPlaying) return;
       if (video) {
         currentTime = video.currentTime;
         captureCover(video);
@@ -1387,6 +1636,7 @@
       }
     }}
     ondurationchange={() => {
+      if (airPlaying) return;
       if (video) {
         duration = video.duration;
         if (!resumed && Number.isFinite(duration)) {
@@ -1399,6 +1649,7 @@
       }
     }}
     onended={() => {
+      if (airPlaying) return;
       report();
       const active = document.activeElement;
       const takeFocus = endCardTakesFocus(
@@ -1414,18 +1665,21 @@
     onratechange={() => {
       if (video) {
         rate = video.playbackRate;
+        if (airPlaying) void sendAir('speed', rate);
       }
     }}
     onvolumechange={() => {
       if (video) {
         muted = video.muted;
         volume = video.volume;
+        if (airPlaying) void sendAir('volume', muted ? 0 : volume);
         if (!video.muted) {
           autoMuted = false;
         }
       }
     }}
     onseeking={() => {
+      if (airPlaying) return;
       ended = false;
       timer.seeking();
       converted?.seeking();
@@ -1440,6 +1694,7 @@
       report();
     }}
     onseeked={() => {
+      if (airPlaying) return;
       timer.seeked();
       // The new position may already be painted (WebView2 paints it before `seeked`).
       if (gate.seeked()) {
@@ -1460,18 +1715,24 @@
       }, SEEK_HOLD_MAX_MS);
     }}
     onplaying={() => {
+      if (airPlaying) return;
       stalled = false;
       if (!hasFrameCallback) {
         frame();
       }
     }}
     onwaiting={() => {
+      if (airPlaying) return;
       stalled = true;
     }}
     oncanplay={() => {
       stalled = false;
     }}
     onerror={() => {
+      if (airPlaying) return;
+      // A late failure from the native MKV must not tear down its replacement.
+      if (converted && video && video.currentSrc !== converted.src && video.src !== converted.src)
+        return;
       if (capture && converted === null && !firstFrameSeen && video) {
         capture = false;
         video.removeAttribute('crossorigin');
@@ -1488,10 +1749,19 @@
         return;
       }
       playbackError =
-        "The built-in player can't play this format. It keeps downloading; once done you can open it in another player such as VLC.";
+        'DeepCut couldn’t play this format. Open the saved file in another player, such as VLC.';
     }}
   ></video>
-  {#if captionText}
+  {#if airPlaying}
+    <div class="air-screen" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+        <path d="M12 14 6 21h12Z" fill="currentColor" stroke="none" />
+      </svg>
+      <span>{updatingCaptions ? 'Updating subtitles…' : 'AirPlay'}</span>
+    </div>
+  {/if}
+  {#if visibleCaption}
     <div
       class="captions"
       class:choosing={subtitleMenuOpen}
@@ -1499,7 +1769,7 @@
       data-size={caption.size}
       data-background={caption.background}
     >
-      <span>{captionText}</span>
+      <span>{visibleCaption}</span>
     </div>
   {/if}
 
@@ -1516,14 +1786,35 @@
 
   {#if status}
     <div class="pill" aria-hidden="true">{status}</div>
-  {:else if needsClick}
+  {:else if needsClick && !airPlaying}
     <div class="pill" aria-hidden="true">{START_HINT}</div>
   {/if}
   <!-- Always rendered, so the first message is announced too. -->
   <p class="sr-only" role="status">{spokenStatus}</p>
 
-  {#if chip || autoMuted || audioMessage || subtitleLoading || subtitleError}
+  {#if chip || autoMuted || audioMessage || subtitleLoading || subtitleError || airPlayNotice || preparingAirPlay}
     <div class="notices">
+      {#if preparingAirPlay}
+        <div class="notice" role="status">
+          <span>Preparing for AirPlay…</span>
+          <button type="button" onclick={stopAirPlay}>Cancel</button>
+        </div>
+      {/if}
+      {#if airPlayNotice}
+        <div class="notice" role="status">
+          <span>{airPlayNotice}</span>
+          <button
+            type="button"
+            class="dismiss"
+            aria-label="Dismiss AirPlay tip"
+            onclick={() => {
+              airPlayNotice = '';
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+      {/if}
       {#if chip}
         <div class="notice chip" role="status">
           <span>{chip} ·</span>
@@ -1545,7 +1836,7 @@
           Muted — click to unmute
         </button>
       {/if}
-      {#if audioMessage}
+      {#if audioMessage && !airPlaying}
         <div class="notice" role="status">
           <span>{audioMessage}</span>
           <button
@@ -1610,6 +1901,9 @@
     {muted}
     {volume}
     {fullscreen}
+    {canAirPlay}
+    {airPlaying}
+    onAirPlay={chooseAirPlay}
     status={statusInfo}
     bind:menuOpen
     onTogglePlay={togglePlay}
@@ -1792,6 +2086,27 @@
     object-fit: contain;
   }
 
+  .air-screen {
+    position: absolute;
+    inset: 0;
+    background: #0c0c0e;
+    color: #eee;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 16px;
+    font-weight: 500;
+    font-size: 18px;
+    letter-spacing: -0.03em;
+    pointer-events: none;
+  }
+  .air-screen svg {
+    width: 50px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25;
+    stroke-linecap: round;
+  }
   .captions {
     --shade: rgb(0 0 0 / 50%);
     --scale: 1;
@@ -1877,6 +2192,27 @@
     --shade: black;
   }
   @media (prefers-reduced-motion: reduce) {
+    .air-screen {
+      position: absolute;
+      inset: 0;
+      background: #0c0c0e;
+      color: #eee;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 16px;
+      font-weight: 500;
+      font-size: 18px;
+      letter-spacing: -0.03em;
+      pointer-events: none;
+    }
+    .air-screen svg {
+      width: 50px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.25;
+      stroke-linecap: round;
+    }
     .captions {
       transition: none;
     }

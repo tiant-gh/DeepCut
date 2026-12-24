@@ -26,6 +26,7 @@
     "allow-stream-stats",
     "allow-stream-audio",
     "allow-convert-audio",
+    "allow-airplay-movie",
     "allow-stream-subtitles",
     "allow-find-subtitles",
     "allow-subtitle-timeline",

@@ -166,6 +166,7 @@ mod tests {
 
     fn track(codec: AudioCodec, default: bool) -> AudioTrack {
         AudioTrack {
+            language: None,
             codec,
             default,
             id: None,

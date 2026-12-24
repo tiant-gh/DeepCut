@@ -86,6 +86,21 @@ if [ "$target" = source ]; then
   exit 0
 fi
 
+# The Mac player also prepares a private, seekable AirPlay copy. Use inherited
+# descriptors, never the file protocol. VideoToolbox handles incompatible video.
+case "$target" in
+  *-apple-darwin)
+    platform+=(--enable-videotoolbox --enable-audiotoolbox
+      --enable-protocol=fd --enable-demuxer=srt --enable-decoder=subrip,srt,movtext --enable-encoder=movtext
+      --enable-demuxer=avi,mpegts,mpegvideo,mpegps,asf,flv,ogg
+      --enable-decoder=h264,hevc,mpeg4,mpeg2video,mpeg1video,msmpeg4v3,wmv3,vc1,vp8,vp9,theora,prores,mjpeg
+      --enable-decoder=aac,mp3,mp3float,flac,opus,vorbis,alac,pcm_s16le,pcm_s24le,pcm_s16be,wmav2
+      --enable-parser=mpegvideo,mpeg4video,vc1,vp8 --enable-encoder=h264_videotoolbox
+      --enable-filter=scale,format,transpose,hflip,vflip --enable-swscale)
+    ;;
+  *) platform+=(--disable-swscale) ;;
+esac
+
 src=$(mktemp -d "$work/ffmpeg-$FFMPEG_VERSION-$target.XXXXXX")
 tar -xJf "$tarball" -C "$src" --strip-components=1
 
@@ -104,7 +119,6 @@ cd "$src"
   --enable-static \
   --disable-x86asm \
   --disable-avdevice \
-  --disable-swscale \
   --enable-swresample \
   --enable-avfilter \
   --enable-network \
@@ -141,6 +155,11 @@ for component in AC3_DECODER EAC3_DECODER TRUEHD_DECODER MLP_DECODER DCA_DECODER
     exit 1
   fi
 done
+if [[ "$target" == *-apple-darwin ]]; then
+  for component in SRT_DEMUXER SUBRIP_DECODER MOVTEXT_ENCODER FD_PROTOCOL H264_VIDEOTOOLBOX_ENCODER H264_DECODER VP9_DECODER AAC_DECODER SCALE_FILTER; do
+    grep -q "^#define CONFIG_$component 1" config_components.h || { echo "missing $component" >&2; exit 1; }
+  done
+fi
 if [ "$ext" = .exe ]; then
   for component in AAC_DECODER PCM_S16LE_ENCODER PCM_S16LE_MUXER; do
     grep -q "^#define CONFIG_$component 1" config_components.h || { echo "missing $component" >&2; exit 1; }

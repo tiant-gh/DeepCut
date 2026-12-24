@@ -31,6 +31,9 @@ export type Conversion = 'off' | 'converting' | 'failed';
 
 /** What the player says about a conversion, or null when there is none. */
 export function conversionNotice(conversion: Conversion, info: StreamAudio | null): string | null {
+  if (info?.primary?.codec === 'aac' && info.convertible) {
+    return conversion === 'failed' ? 'This video couldn’t be prepared for playback.' : null;
+  }
   switch (conversion) {
     case 'converting': {
       const codec = info?.primary?.label;

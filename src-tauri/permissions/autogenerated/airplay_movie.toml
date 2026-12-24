@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-airplay-movie"
+description = "Enables the airplay_movie command without any pre-configured scope."
+commands.allow = ["airplay_movie"]
+
+[[permission]]
+identifier = "deny-airplay-movie"
+description = "Denies the airplay_movie command without any pre-configured scope."
+commands.deny = ["airplay_movie"]

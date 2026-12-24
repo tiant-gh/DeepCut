@@ -98,6 +98,9 @@ pub(crate) struct ThumbnailDto {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub(crate) struct PreviewFrameDto {
+    /// Language tags of the preview file's audio tracks. Null means the probe failed;
+    /// an untagged track is null within the list.
+    pub audio_languages: Option<Vec<Option<String>>>,
     /// The torrent's info hash (matches `SearchResultDto.infoHash`).
     pub info_hash: String,
     /// The stream URL, with its session token (never log it).
@@ -169,6 +172,22 @@ pub(crate) async fn preview_frame(
     let Some((info_hash, media)) = core.engine.preloaded_media().await else {
         return Ok(None);
     };
+    // Inspect just the existing best-pick preview; never open every search result.
+    let audio_languages = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        let mut reader = media.open().await.ok()?;
+        let report = torrentplayer_media::probe_tracks(&mut reader, media.byte_len())
+            .await
+            .ok()?;
+        Some(
+            report
+                .audio
+                .into_iter()
+                .map(|track| track.language)
+                .collect(),
+        )
+    })
+    .await
+    .unwrap_or(None);
     let published = core.server.publish(media);
     let previous = state
         .frame
@@ -179,6 +198,7 @@ pub(crate) async fn preview_frame(
         core.server.unpublish(previous);
     }
     Ok(Some(PreviewFrameDto {
+        audio_languages,
         info_hash,
         url: published.url,
     }))

@@ -226,6 +226,7 @@ fn track(data: &Sparse, trak: Bx) -> Result<Option<Track>, Stop> {
             None => AudioCodec::Other,
         };
         return Ok(Some(Track::Audio(AudioTrack {
+            language: media_language(data, mdia)?,
             codec,
             default,
             id,
@@ -980,6 +981,13 @@ pub(crate) mod tests {
             b"trak",
             &[tkhd(enabled), boxes(b"mdia", &[mdhd, hdlr(handler), minf])],
         )
+    }
+
+    #[test]
+    fn reads_audio_language_from_media_header() {
+        let audio = subtitle_trak(b"soun", true, b"ac-3", mdhd(1, *b"jpn"));
+        let report = parse_all([ftyp(), moov(&[audio])].concat()).unwrap();
+        assert_eq!(report.audio[0].language.as_deref(), Some("jpn"));
     }
 
     #[test]

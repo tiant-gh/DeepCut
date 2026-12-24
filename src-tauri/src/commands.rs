@@ -353,6 +353,8 @@ pub(crate) async fn start_stream(
                 duration,
                 source: media,
                 converter: None,
+                #[cfg(target_os = "macos")]
+                airplay: Default::default(),
                 conversion_request: crate::latest::Latest::default(),
             },
         );

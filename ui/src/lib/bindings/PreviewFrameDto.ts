@@ -5,6 +5,11 @@
  */
 export type PreviewFrameDto = { 
 /**
+ * Language tags of the preview file's audio tracks. Null means the probe failed;
+ * an untagged track is null within the list.
+ */
+audioLanguages: Array<string | null> | null,
+/**
  * The torrent's info hash (matches `SearchResultDto.infoHash`).
  */
 infoHash: string, 

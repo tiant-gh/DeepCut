@@ -13,6 +13,7 @@
 // allowed locally with a `// SAFETY:` comment. The Touch ID bridge also has a narrow, documented FFI call.
 #![deny(unsafe_code)]
 
+mod airplay;
 mod audio;
 mod cache;
 mod commands;
@@ -189,6 +190,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::stream_stats,
             audio::stream_audio,
             convert::convert_audio,
+            airplay::airplay_movie,
             subtitles::stream_subtitles,
             subtitles::find_subtitles,
             subtitles::subtitle_timeline,

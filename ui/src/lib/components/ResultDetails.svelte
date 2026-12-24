@@ -5,6 +5,7 @@
    * are left out. All text is plain text; links open in the system browser after a check in
    * the backend; the search service's download link (it carries a token) is never shown.
    */
+  import { audioLabel } from '../audioLanguages';
   import { onMount } from 'svelte';
   import { fileName } from '../files';
   import { formatBytes } from '../format';
@@ -53,6 +54,7 @@
       ? trackerSummary(details.udpTrackers, details.httpTrackers, details.webSeeds, udpAllowed)
       : null,
   );
+  const audio = $derived(audioLabel(result));
   const sound = $derived(soundVerdict(result.quality));
   const health = $derived(healthLabel(result.health));
   const q = $derived(result.quality);
@@ -120,7 +122,11 @@
         <dd>{q.source}{q.camera ? ' (camera copy)' : ''}</dd>{/if}
       {#if q.codec}<dt>Video</dt>
         <dd>{q.codec}</dd>{/if}
-      {#if sound}<dt>Audio</dt>
+      {#if q.kind === 'video' || (q.kind === 'unknown' && audio.source !== 'unknown')}
+        <dt>Audio language</dt>
+        <dd>{audio.text}. {audio.detail}</dd>
+      {/if}
+      {#if sound}<dt>Audio codec</dt>
         <dd>{sound}</dd>{/if}
       {#if q.container}<dt>Container</dt>
         <dd>{q.container}</dd>{/if}

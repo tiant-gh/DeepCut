@@ -14,10 +14,11 @@
   import { describeMedia, catalogQuery, picks, art, type Media } from '../collection';
   import EpisodePicker from './EpisodePicker.svelte';
   import { identify, newestEpisode, titleKey, type TitleInfo } from '../discovery';
-  import { matchTitle } from '../discoveryCache';
+  import { lastMatch, matchTitle } from '../discoveryCache';
   import TitleLinks from './TitleLinks.svelte';
   import Scores from './Scores.svelte';
   import Cover from './Cover.svelte';
+  import DownloadRing from './DownloadRing.svelte';
   import MediaRow from './MediaRow.svelte';
   interface Props {
     activePage: boolean;
@@ -120,25 +121,67 @@
   }
   const sections = $derived(['All', ...new Set(entries.map((i) => describeMedia(i).kind))]);
   let detailId = $state('');
-  let info = $state.raw<TitleInfo | null>(null);
   const detail = $derived(byItem.get(detailId));
   const related = $derived(series.get(detailId) ?? []);
   const selectedCode = $derived(related.find((r) => r.item.id === detailId)?.code);
   const versions = $derived(related.filter((r) => r.code === selectedCode));
-  let heroInfo = $state.raw<TitleInfo | null>(null);
+  // All three surfaces share a match. Progress ticks must not clear or refetch it.
+  const matches = new SvelteMap<string, TitleInfo>();
+  const visible = new SvelteMap<HTMLElement, Media>();
+  const requested = new SvelteMap<string, number>();
+  function lookup(item: Media | undefined) {
+    if (!item || !shelf.posters || isAdult(item)) return null;
+    const query = catalogQuery(item);
+    if (!query) return null;
+    const { title, year, tv } = query;
+    return { title, year, tv, key: titleKey(title, year, tv) };
+  }
+  function metadata(item: Media | undefined) {
+    const query = lookup(item);
+    return query ? matches.get(query.key) : undefined;
+  }
+  async function loadInfo(item: Media | undefined) {
+    const query = lookup(item);
+    if (!query || (requested.get(query.key) ?? 0) > Date.now()) return;
+    const { key } = query;
+    requested.set(key, Date.now() + 30 * 60000);
+    const cached = await lastMatch(key);
+    if (cached?.info && !cached.info.restricted) matches.set(key, cached.info);
+    if (!activePage || lookup(item)?.key !== key) {
+      requested.delete(key);
+      return;
+    }
+    const match = await matchTitle(query, false);
+    if (match?.restricted) matches.delete(key);
+    else if (match) matches.set(key, match);
+  }
+  function nearScreen(node: HTMLElement, item: Media) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) visible.set(node, item);
+        else visible.delete(node);
+      },
+      { rootMargin: '180px' },
+    );
+    observer.observe(node);
+    return {
+      update(next: Media) {
+        item = next;
+        if (visible.has(node)) visible.set(node, item);
+      },
+      destroy() {
+        observer.disconnect();
+        visible.delete(node);
+      },
+    };
+  }
+  const info = $derived(metadata(detail) ?? null);
+  const heroInfo = $derived(metadata(hero));
   $effect(() => {
     if (!activePage) return;
-    const lookup = hero && !isAdult(hero) && shelf.posters ? catalogQuery(hero) : null;
-    heroInfo = null;
-    if (!lookup) return;
-    const { title, year, tv } = lookup;
-    let alive = true;
-    void matchTitle({ title, year, tv, key: titleKey(title, year, tv) }, false).then((data) => {
-      if (alive && !data?.restricted) heroInfo = data;
-    });
-    return () => {
-      alive = false;
-    };
+    void loadInfo(hero);
+    void loadInfo(detail);
+    for (const item of visible.values()) void loadInfo(item);
   });
   let dialog = $state<HTMLDialogElement>();
   let moreOpen = $state(false);
@@ -203,34 +246,59 @@
     if (d?.state === 'failed') return 'Retrying…';
     return 'Waiting to download';
   }
-  function status(item: Media) {
+  function status(item: Media, includePercent = false) {
     const d = download(item);
-    if (ready(item)) return 'Downloaded';
-    if ((item as QueueItem).paused) return 'Paused';
-    if (!d) return 'Waiting to download';
-    const progress = progressOf(d);
-    const pct = progress ? String(Math.floor(100 * progress)) + '%' : null;
-    const time = formatEta(d.etaSecs);
-    if (d.state === 'failed') return 'Retrying…';
-    if (d.state === 'connecting') return ['Finding peers', pct].filter(Boolean).join(' · ');
-    if (d.state === 'starting') return 'Getting details…';
-    if (d.state === 'queued') return ['Waiting', pct].filter(Boolean).join(' · ');
-    return [pct ?? 'Downloading', time ? time + ' left' : null].filter(Boolean).join(' · ');
+    const label = transferLabel(item as QueueItem, d);
+    const progress = d ? progressOf(d) : null;
+    const time =
+      !(item as QueueItem).paused && (d?.state === 'downloading' || d?.state === 'watching')
+        ? formatEta(d.etaSecs)
+        : null;
+    return [
+      label,
+      includePercent && progress !== null ? String(Math.floor(100 * progress)) + '%' : null,
+      time
+        ? includePercent
+          ? time + ' left'
+          : time.replace(/ min/g, 'm').replace(/ ([hs])/g, '$1')
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
   function transfer(item: Media) {
     const rows = series.get((item as QueueItem).id);
     if (rows) {
-      const fractions = rows.map(({ item }) => {
-        if (ready(item)) return 1;
-        const d = download(item);
-        return d ? (progressOf(d) ?? 0) : 0;
-      });
-      if (fractions.every((x) => x === 1)) return null;
-      return { label: status(item), progress: fractions.reduce((a, b) => a + b, 0) / rows.length };
+      const pending = rows.filter((row) => !ready(row.item));
+      if (!pending.length) return null;
+      // Report the whole selection, never just the first episode's download.
+      let bytes = 0;
+      let saved = 0;
+      let known = true;
+      for (const row of rows) {
+        const d = download(row.item);
+        const length = d?.length ?? row.item.sizeBytes;
+        if (!length || length < 0) {
+          known = false;
+          break;
+        }
+        bytes += length;
+        saved += ready(row.item) ? length : Math.min(length, d?.downloaded ?? 0);
+      }
+      const paused = pending.every((row) => row.item.paused);
+      return {
+        label: paused ? 'Downloads paused' : 'Series download',
+        progress: known && bytes ? saved / bytes : null,
+        paused,
+      };
     }
     if (ready(item)) return null;
     const d = download(item);
-    return { label: status(item), progress: d ? (progressOf(d) ?? 0) : 0 };
+    return {
+      label: status(item),
+      progress: d ? progressOf(d) : null,
+      paused: (item as QueueItem).paused || d?.state === 'paused',
+    };
   }
   function busy(item: Media) {
     return isTorrentBusy(item.source, item.infoHash);
@@ -253,14 +321,6 @@
     const id = (item as QueueItem).id;
     moreOpen = false;
     detailId = id;
-    info = null;
-    const lookup = catalogQuery(item);
-    if (shelf.posters && lookup && !isAdult(item)) {
-      const { title, year, tv } = lookup;
-      void matchTitle({ title, year, tv, key: titleKey(title, year, tv) }, false).then((match) => {
-        if (detailId === id && match && !match.restricted && !isAdult(item)) info = match;
-      });
-    }
     confirm = false;
     message = '';
     if (!dialog?.open)
@@ -338,6 +398,7 @@
     {#if !current && section === 'All'}
       {@const meta = describeMedia(hero)}
       {@const progress = hero.history}
+      {@const plot = heroInfo?.description || (!isAdult(hero) && meta.pick?.description)}
       <div class="feature">
         <Cover item={hero} large />
         <div class="overlay"></div>
@@ -348,16 +409,24 @@
           <h2>{meta.title}</h2>
           <p>
             {[
+              heroInfo?.year && !meta.year && !meta.pick ? heroInfo.year : null,
               meta.sub,
-              progress?.durationSecs ? formatTime(progress.durationSecs) : meta.pick?.runtime,
-              !ready(hero) ? status(hero) : null,
+              !meta.pick ? heroInfo?.genres.slice(0, 2).join(' / ') : null,
+              heroInfo?.runtime ||
+                (progress?.durationSecs ? formatTime(progress.durationSecs) : meta.pick?.runtime),
+              !ready(hero) ? status(hero, true) : null,
             ]
               .filter(Boolean)
               .join(' · ')}
           </p>
           <Scores info={heroInfo} />
-          {#if progress && resumePosition(progress) !== null}
-            <div class="meter">
+          {#if plot}<p class="synopsis">{plot}</p>{/if}
+          {#if progress && resumePosition(progress) !== null && watchedFraction(progress) > 0}
+            <div
+              class="meter"
+              role="img"
+              aria-label={String(Math.floor(watchedFraction(progress) * 100)) + '% watched'}
+            >
               <span style:width={String(watchedFraction(progress) * 100) + '%'}></span>
             </div>
           {/if}
@@ -374,10 +443,13 @@
             >
             <button
               class="details glass"
-              aria-label="Media details"
+              aria-label={'More Info about ' + meta.title}
               onclick={() => {
                 show(hero);
-              }}>•••</button
+              }}
+              ><svg viewBox="0 0 24 24" aria-hidden="true"
+                ><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-9v.35" /></svg
+              >More Info</button
             >
           </div>
         </div>
@@ -424,7 +496,25 @@
       {transfer}
       grid
       posters
-    />
+    >
+      {#snippet summary(item: Media)}
+        {@const data = metadata(item)}
+        {@const synopsis =
+          data?.description || (!isAdult(item) && describeMedia(item).pick?.description)}
+        <div class="summary" use:nearScreen={item}>
+          <Scores info={data} compact />
+          {#if synopsis}
+            <button
+              class="preview"
+              onclick={() => {
+                show(item);
+              }}
+              aria-label={'Read more about ' + describeMedia(item).title}>{synopsis}</button
+            >
+          {/if}
+        </div>
+      {/snippet}
+    </MediaRow>
   {/if}
 </section>
 <dialog
@@ -592,14 +682,20 @@
       {/if}
       {#if ready(item)}
         <div class="saved">
-          <svg viewBox="0 0 24 24" aria-hidden="true"
-            ><path d="M12 4v11m-5-5 5 5 5-5M5 18v2h14v-2" /></svg
-          >
+          <DownloadRing complete progress={1} />
           Available offline
         </div>
       {:else}
         <div class="download" title={d ? (describeDownload(d) ?? undefined) : undefined}>
           <div class="summary-line">
+            <span
+              class="detail-ring"
+              role="progressbar"
+              aria-label="Download progress"
+              aria-valuenow={percent}
+            >
+              <DownloadRing progress={fraction} paused={item.paused || d?.state === 'paused'} />
+            </span>
             <strong>{transferLabel(item, d)}</strong>
             {#if moving && !item.paused && d}
               <span
@@ -609,15 +705,6 @@
               >
             {/if}
             {#if percent !== undefined}<strong class="percent">{percent}%</strong>{/if}
-          </div>
-          <div
-            class="track"
-            role="progressbar"
-            aria-label="Download progress"
-            aria-valuenow={percent}
-            class:unknown={fraction === null && !item.paused && d?.state !== 'paused'}
-          >
-            <span style:width={fraction === null ? undefined : String(fraction * 100) + '%'}></span>
           </div>
         </div>
       {/if}
@@ -661,7 +748,9 @@
           <p class="catalog">
             {[info.genres.join(', '), info.runtime].filter(Boolean).join('  ·  ')}
           </p>
-          {#if info.description}<p>{info.description}</p>{/if}
+          {#if info.description || meta.pick?.description}<p>
+              {info.description || meta.pick?.description}
+            </p>{/if}
           {#if info.cast}<p class="cast">{info.cast}</p>{/if}
         {:else if meta.pick}<p>{meta.pick.description}</p>{/if}
         {#if !isAdult(item) && catalogQuery(item)}
@@ -808,7 +897,7 @@
   .overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #08080bd9, #08080b85 34%, transparent 64%);
+    background: linear-gradient(90deg, #08080be3, #08080ba3 36%, #08080b70 49%, transparent 69%);
     box-shadow: inset 0 0 0 1px var(--surface-control);
     border-radius: inherit;
   }
@@ -817,6 +906,8 @@
     box-sizing: border-box;
     padding: clamp(30px, 3.6vw, 72px) 0 clamp(30px, 3.6vw, 72px) clamp(34px, 4.2vw, 80px);
     width: 53%;
+    --text: #fff;
+    color: #fff;
   }
   .kicker {
     text-transform: uppercase;
@@ -844,6 +935,44 @@
     color: #f5f5f7cf;
     font-weight: 480;
     line-height: 1.45;
+  }
+  .copy .synopsis,
+  .preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .copy .synopsis {
+    margin-top: 12px;
+    max-width: 60ch;
+    color: #ffffffe0;
+    font-weight: 420;
+    font-size: clamp(14px, 1.2vw, 18px);
+    line-height: 1.48;
+  }
+  .summary {
+    padding: 0 2px;
+    min-height: 1px;
+  }
+  .summary button.preview {
+    margin-top: 6px;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 410;
+    line-height: 1.43;
+    height: auto;
+    white-space: normal;
+  }
+  .summary button.preview:hover {
+    color: var(--text);
   }
   .meter {
     width: min(232px, 80%);
@@ -884,10 +1013,16 @@
   }
   .details {
     height: 42px;
-    width: 42px;
-    background: var(--hover);
+    padding: 0 18px;
+    gap: 7px;
+    color: #fff;
+    background: #ffffff24;
     backdrop-filter: blur(18px);
-    letter-spacing: 1px;
+    letter-spacing: -0.01em;
+  }
+  .details svg {
+    width: 18px;
+    stroke-width: 2;
   }
   dialog {
     background: #1a1a1f;
@@ -929,8 +1064,7 @@
     backdrop-filter: blur(18px);
     mask-image: linear-gradient(black 65%, transparent);
   }
-  .dialog-tools svg,
-  .saved svg {
+  .dialog-tools svg {
     width: 19px;
     height: 19px;
     fill: none;
@@ -1027,36 +1161,8 @@
   .percent {
     margin-left: auto;
   }
-  .track {
-    background: var(--hover);
-    border-radius: 8px;
-    height: 6px;
-    overflow: hidden;
-    margin-top: 9px;
-  }
-  .track span {
-    display: block;
-    background: var(--accent);
-    width: 0;
-    height: 100%;
-    border-radius: inherit;
-  }
-  .track.unknown span {
-    width: 34%;
-    opacity: 0.55;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .track span {
-      transition: width 350ms ease;
-    }
-    .track.unknown span {
-      animation: searching 1.5s ease-in-out infinite alternate;
-    }
-  }
-  @keyframes searching {
-    to {
-      transform: translateX(194%);
-    }
+  .summary-line .detail-ring {
+    color: var(--text);
   }
   .body .actions {
     margin: 17px 0;

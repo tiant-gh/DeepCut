@@ -295,3 +295,13 @@ describe('videos only', () => {
     expect(hiddenNonVideos([big, small], filters)).toBe(1);
   });
 });
+
+it('filters by named audio and excludes subtitles and unspecified languages', () => {
+  const rows = [
+    'Film 2026 Ukr',
+    'Film 2026 English subs',
+    'Film 2026 Dual Audio',
+    'Film 2026 Hindi + English Audio',
+  ].map((name) => result(name));
+  expect(applyFilters(rows, { ...DEFAULT_FILTERS, audioLanguage: 'English' })).toEqual([rows[3]]);
+});

@@ -283,6 +283,9 @@ fn tracks(data: &Sparse, el: Element, duration_ms: Option<u64>) -> Result<TrackR
         }
         match e.kind {
             Some(AUDIO) if audio.len() < MAX_AUDIO_TRACKS => audio.push(AudioTrack {
+                language: e
+                    .bcp47
+                    .or(if e.language_present { e.language } else { None }),
                 codec: codec_from_id(&e.codec),
                 default: e.default,
                 id: e.number,
@@ -317,6 +320,7 @@ struct Entry {
     forced: bool,
     /// `CodecID`, empty if missing or too long.
     codec: Vec<u8>,
+    language_present: bool,
     language: Option<String>,
     bcp47: Option<String>,
     name: Option<String>,
@@ -332,6 +336,7 @@ fn track_entry(data: &Sparse, entry: Element) -> Result<Entry, Stop> {
         forced: false,
         codec: Vec::new(),
         // Matroska's default language is English; `und` (undetermined) clears it.
+        language_present: false,
         language: Some("eng".to_owned()),
         bcp47: None,
         name: None,
@@ -348,7 +353,10 @@ fn track_entry(data: &Sparse, entry: Element) -> Result<Entry, Stop> {
                     .map(<[u8]>::to_vec)
                     .unwrap_or_default();
             }
-            LANGUAGE => e.language = string(data, field, MAX_STRING)?.and_then(language_tag),
+            LANGUAGE => {
+                e.language_present = true;
+                e.language = string(data, field, MAX_STRING)?.and_then(language_tag);
+            }
             LANGUAGE_BCP47 => e.bcp47 = string(data, field, MAX_STRING)?.and_then(language_tag),
             NAME => e.name = string(data, field, MAX_STRING)?.and_then(track_name),
             _ => {}
@@ -663,6 +671,32 @@ pub(crate) mod tests {
 
     fn info() -> Vec<u8> {
         el(0x1549_A966, &el(0x2A_D7B1, &[0x0F, 0x42, 0x40]))
+    }
+
+    #[test]
+    fn audio_languages_must_be_explicit_and_separate_from_subtitles() {
+        let tagged = el(
+            TRACK_ENTRY,
+            &[
+                uint_el(TRACK_TYPE, 2),
+                el(CODEC_ID, b"A_AAC"),
+                el(LANGUAGE, b"ukr"),
+            ]
+            .concat(),
+        );
+        let f = file(&[el(
+            TRACKS,
+            &[
+                tagged,
+                track(2, "A_AC3", None),
+                subtitle("S_TEXT/UTF8", &[el(LANGUAGE, b"eng")]),
+            ]
+            .concat(),
+        )]);
+        let report = parse_all(f).unwrap();
+        assert_eq!(report.audio[0].language.as_deref(), Some("ukr"));
+        assert_eq!(report.audio[1].language, None);
+        assert_eq!(report.subtitles[0].language.as_deref(), Some("eng"));
     }
 
     #[test]

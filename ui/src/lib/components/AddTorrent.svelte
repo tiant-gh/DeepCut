@@ -167,11 +167,17 @@
   const active = $derived(searches.find((s) => s.id === searchId) ?? null);
   const searching = $derived(active?.searching ?? false);
   const all = $derived(
-    (active?.response?.results ?? []).filter(
-      (r) =>
-        shelf.allow ||
-        (!r.adult && visible({ source: r.link, infoHash: r.infoHash, title: r.title })),
-    ),
+    (active?.response?.results ?? [])
+      .filter(
+        (r) =>
+          shelf.allow ||
+          (!r.adult && visible({ source: r.link, infoHash: r.infoHash, title: r.title })),
+      )
+      .map((r) =>
+        frame?.audioLanguages && frame.infoHash === r.infoHash && r.bestPick
+          ? { ...r, previewAudio: frame.audioLanguages }
+          : r,
+      ),
   );
   const menuIds = $derived(categoryIds(filters.category));
   // A search made in the chosen category was narrowed by the service, whose category labels

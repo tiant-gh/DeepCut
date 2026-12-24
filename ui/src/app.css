@@ -314,7 +314,7 @@ body {
 }
 #app :is(.chooser, .toast, dialog) button.close,
 #app :is(.explorer, .chooser) button.play,
-#app .player .back,
+#app .player > .topbar > .back,
 #app .rail :is(.arrows button, .more),
 #app .update button {
   box-sizing: border-box;
@@ -336,7 +336,7 @@ body {
 #app :is(.rail .arrows, .update) svg {
   width: 18px;
 }
-#app .player .back,
+#app .player > .topbar > .back,
 #app .player .transport button.icon,
 #app .spot .pager,
 #app dialog .close {
@@ -346,7 +346,7 @@ body {
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
 }
-#app .player .back {
+#app .player > .topbar > .back {
   width: var(--control);
   height: var(--control);
 }

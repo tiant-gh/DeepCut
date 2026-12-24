@@ -95,8 +95,10 @@ impl AudioCodec {
 }
 
 /// One audio track.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AudioTrack {
+    /// Only explicit container language tags. An absent tag does not prove English audio.
+    pub language: Option<String>,
     /// Its codec.
     pub codec: AudioCodec,
     /// Whether the container marks it for playback by default: Matroska `FlagDefault`, or the

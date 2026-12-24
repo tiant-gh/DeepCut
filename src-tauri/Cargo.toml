@@ -64,6 +64,9 @@ windows = { version = "0.62.2", features = [
 ] }
 windows-future = "0.3.2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+tempfile.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

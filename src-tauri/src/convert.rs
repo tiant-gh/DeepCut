@@ -187,21 +187,9 @@ async fn convert(
         .await
         .map_err(|_| IpcError::new(ErrorKind::NotFound, "Unknown stream."))?
         .clone();
-    let track = match probed {
-        Some(p)
-            if p.audio
-                .primary
-                .as_ref()
-                .is_some_and(|t| supported_codec(&t.codec)) =>
-        {
-            p.primary_stream
-        }
-        _ => {
-            return Err(IpcError::invalid(
-                "This video's audio doesn't need converting.",
-            ));
-        }
-    };
+    let (track, mode) = probed
+        .and_then(|p| p.mode.map(|mode| (p.primary_stream, mode)))
+        .ok_or_else(|| IpcError::invalid("This stream does not need conversion."))?;
 
     let (media, input_url) = core.with_stream(stream_id, |s| {
         (
@@ -219,7 +207,7 @@ async fn convert(
         })?
     };
 
-    let started = Conversion::start(ffmpeg, &input_url, track, start)
+    let started = Conversion::start(ffmpeg, &input_url, track, start, mode)
         .await
         .map_err(|error| {
             tracing::warn!(stream = stream_id, %error, "could not convert the audio");
@@ -254,6 +242,32 @@ async fn convert(
         mime: started.mime,
         duration: started.duration,
     })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    TranscodeAudio,
+    Remux,
+}
+
+impl Mode {
+    pub(crate) fn for_track(
+        container: torrentplayer_media::Container,
+        codec: &str,
+    ) -> Option<Self> {
+        if supported_codec(codec) {
+            Some(Self::TranscodeAudio)
+        } else if cfg!(target_os = "macos")
+            && container == torrentplayer_media::Container::Matroska
+            && codec == "aac"
+        {
+            // WebKit cannot open Matroska directly, even with H.264 and AAC.
+            // Keep both tracks intact and only change the playback container.
+            Some(Self::Remux)
+        } else {
+            None
+        }
+    }
 }
 
 /// Decoders included in the playback sidecar. AC-4 is detected but cannot be converted.
@@ -293,10 +307,11 @@ impl Conversion {
         input_url: &str,
         track: Option<String>,
         start: f64,
+        mode: Mode,
     ) -> Result<Self, ConversionError> {
         // No proxy (the input is a loopback URL with a token), no stdin, no console window.
         let mut command = torrentplayer_media::ffmpeg_command(ffmpeg);
-        command.args(arguments(input_url, track, start));
+        command.args(arguments(input_url, track, start, mode));
         let mut child = command.spawn().map_err(ConversionError::Spawn)?;
         let log = Arc::new(Log::default());
         if let Some(stderr) = child.stderr.take() {
@@ -328,7 +343,7 @@ impl Conversion {
 /// audio track to stereo AAC, and write fragmented MP4 that keeps the original timestamps, so
 /// the player can place each conversion on the video's timeline. Nothing else is written: no
 /// subtitles, attachments, or chapters.
-fn arguments(input_url: &str, track: Option<String>, start: f64) -> Vec<String> {
+fn arguments(input_url: &str, track: Option<String>, start: f64, mode: Mode) -> Vec<String> {
     let audio = track.unwrap_or_else(|| "0:a:0".to_owned());
     let mut args: Vec<String> = ["-nostdin", "-hide_banner", "-nostats", "-loglevel", "info"]
         .map(str::to_owned)
@@ -358,12 +373,16 @@ fn arguments(input_url: &str, track: Option<String>, start: f64) -> Vec<String> 
             "-1",
             "-c:v",
             "copy",
-            "-c:a",
-            "aac",
-            "-b:a",
-            AAC_BITRATE,
-            "-ac",
-            "2",
+        ]
+        .map(str::to_owned),
+    );
+    let audio_args: &[&str] = match mode {
+        Mode::Remux => &["-c:a", "copy"],
+        Mode::TranscodeAudio => &["-c:a", "aac", "-b:a", AAC_BITRATE, "-ac", "2"],
+    };
+    args.extend(audio_args.iter().map(|s| (*s).to_owned()));
+    args.extend(
+        [
             "-avoid_negative_ts",
             "make_non_negative",
             "-f",
@@ -608,6 +627,7 @@ mod tests {
                 &input.input_url,
                 Some("0:a:0".to_owned()),
                 start,
+                Mode::TranscodeAudio,
             )
             .await
             .unwrap();
@@ -648,11 +668,27 @@ mod tests {
     }
 
     #[test]
+    fn aac_is_only_rewrapped_for_matroska_on_webkit() {
+        use torrentplayer_media::Container::{Matroska, Mp4};
+        assert_eq!(Mode::for_track(Mp4, "aac"), None);
+        assert_eq!(Mode::for_track(Matroska, "opus"), None);
+        assert_eq!(Mode::for_track(Matroska, "dts"), Some(Mode::TranscodeAudio));
+        assert_eq!(
+            Mode::for_track(Matroska, "aac"),
+            cfg!(target_os = "macos").then_some(Mode::Remux)
+        );
+        let args = arguments("u", None, 0.0, Mode::Remux).join(" ");
+        assert!(args.contains("-c:v copy -c:a copy"));
+        assert!(!args.contains("-ac ") && !args.contains("-b:a"));
+    }
+
+    #[test]
     fn arguments_map_the_track_and_keep_timestamps() {
         let args = arguments(
             "http://127.0.0.1:1/s/1?t=secret",
             Some("0:i:2".to_owned()),
             31.5,
+            Mode::TranscodeAudio,
         );
         let text = args.join(" ");
         assert!(text.contains("-ss 31.500 -copyts"));
@@ -665,7 +701,7 @@ mod tests {
         assert!(text.contains("-c:v copy -c:a aac"));
         assert!(text.ends_with("pipe:1"));
 
-        let from_start = arguments("u", None, 0.0).join(" ");
+        let from_start = arguments("u", None, 0.0, Mode::TranscodeAudio).join(" ");
         assert!(!from_start.contains("-ss"));
         assert!(from_start.contains("-map 0:a:0"));
     }
@@ -675,7 +711,7 @@ mod tests {
         // Like Sintel: video, AC-3 audio, ten subtitle tracks, and chapters. FFmpeg copied the
         // chapters as a third (text) track, and the output could not be played.
         for track in ["0:a:0", "0:a:2", "0:i:3"] {
-            let args = arguments("u", Some(track.to_owned()), 0.0);
+            let args = arguments("u", Some(track.to_owned()), 0.0, Mode::TranscodeAudio);
             let maps: Vec<_> = args
                 .windows(2)
                 .filter(|w| w[0] == "-map")

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { SvelteMap } from 'svelte/reactivity';
   import { untrack } from 'svelte';
+  import { audioLabel } from '../audioLanguages';
   import { matchTitle } from '../discoveryCache';
   import { shelf, isAdult } from '../shelf.svelte';
   import {
@@ -244,6 +245,7 @@
         {@const queued = queuedState?.(result) ?? null}
         {@const info = describeMedia(item)}
         {@const q = result.quality}
+        {@const audio = audioLabel(result)}
         {@const availability = signal(result)}
         {@const busy = isTorrentBusy(result.link, result.infoHash)}
         <li
@@ -319,6 +321,18 @@
                 {#if q.hdr}<span>HDR</span>{/if}
                 {#if q.source}<span>{q.source}</span>{/if}
                 {#if q.container}<span>{q.container}</span>{/if}
+                {#if q.kind === 'video' || (q.kind === 'unknown' && audio.source !== 'unknown')}
+                  <span
+                    class="audio-language"
+                    class:known={audio.source !== 'unknown'}
+                    title={audio.detail}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />
+                    </svg>
+                    {audio.source === 'file' ? 'File audio' : 'Audio'}: {audio.text}
+                  </span>
+                {/if}
                 {#if id?.episode}<span>{id.episode}</span>{:else if info.kind === 'TV Shows'}<span
                     >{info.sub}</span
                   >{/if}
@@ -524,6 +538,21 @@
     letter-spacing: 0.01em;
     padding: 0 6px;
     border-radius: 5px;
+  }
+  .badges .audio-language {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .badges .audio-language.known {
+    color: var(--text);
+  }
+  .audio-language svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
   }
   .badges span.pick {
     background: var(--accent);

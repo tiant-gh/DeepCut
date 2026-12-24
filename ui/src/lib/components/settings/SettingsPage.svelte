@@ -212,9 +212,16 @@
 
 {#if backLabel}
   <div class="return" data-tauri-drag-region>
-    <button type="button" class="back action" disabled={leaving} onclick={() => void leave()}
-      >← {backLabel}</button
+    <button
+      type="button"
+      class="return-video glass"
+      aria-label={backLabel}
+      title={backLabel + ' (Esc)'}
+      disabled={leaving}
+      onclick={() => void leave()}
     >
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
   </div>
 {/if}
 <div bind:this={page} class="page" class:inPlayer={!!backLabel}>
@@ -353,23 +360,31 @@
     flex: none;
     align-items: center;
     height: var(--window-row, 56px);
-    padding-left: max(var(--window-inset, 0px), 5vw, (100vw - 64rem) / 2);
+    padding-left: max(var(--window-inset, 0px), var(--edge), (100vw - 1080px) / 2);
   }
   .page.inPlayer {
     padding-top: 0;
     min-height: 0;
   }
 
-  .back {
-    border: none;
+  .return-video {
+    display: grid;
+    place-items: center;
+    width: var(--control);
+    height: var(--control);
     padding: 0;
-    color: var(--text-muted);
-    background: none;
-    font: inherit;
+    border: 0;
+    border-radius: 50%;
+    color: var(--text);
     cursor: pointer;
   }
-  .back:hover {
-    color: var(--text);
+  .return-video svg {
+    width: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .layout {
     display: grid;

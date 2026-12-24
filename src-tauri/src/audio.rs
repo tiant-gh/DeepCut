@@ -93,6 +93,7 @@ impl From<&TrackReport> for StreamAudio {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Probed {
     pub(crate) audio: StreamAudio,
+    pub(crate) mode: Option<crate::convert::Mode>,
     /// FFmpeg's stream specifier for the primary audio track, for the audio conversion.
     pub(crate) primary_stream: Option<String>,
     pub(crate) subtitles: Vec<EmbeddedSubtitleDto>,
@@ -144,6 +145,7 @@ async fn probe(stream: StreamId, media: &dyn MediaSource) -> Probed {
     .await;
     let unknown = Probed {
         audio: StreamAudio::unknown(),
+        mode: None,
         primary_stream: None,
         subtitles: Vec::new(),
         duration_ms: None,
@@ -160,6 +162,9 @@ async fn probe(stream: StreamId, media: &dyn MediaSource) -> Probed {
                 "audio probed"
             );
             Probed {
+                mode: audio.primary.as_ref().and_then(|track| {
+                    crate::convert::Mode::for_track(report.container, &track.codec)
+                }),
                 audio,
                 primary_stream: report
                     .primary()
@@ -206,13 +211,11 @@ pub(crate) async fn stream_audio(
         .await
         .map_err(|_| IpcError::new(ErrorKind::NotFound, "Unknown stream."))?
         .clone();
-    let mut audio = probed.map_or_else(StreamAudio::unknown, |p| p.audio);
-    audio.convertible = audio
-        .primary
-        .as_ref()
-        .is_some_and(|t| crate::convert::supported_codec(&t.codec))
-        && crate::convert::sidecar().is_some();
-    Ok(audio)
+    let Some(mut probed) = probed else {
+        return Ok(StreamAudio::unknown());
+    };
+    probed.audio.convertible = probed.mode.is_some() && crate::convert::sidecar().is_some();
+    Ok(probed.audio)
 }
 
 #[cfg(test)]
@@ -252,12 +255,14 @@ mod tests {
             subtitles: Vec::new(),
             audio: vec![
                 AudioTrack {
+                    language: None,
                     codec: AudioCodec::Eac3,
                     default: true,
                     id: Some(1),
                     position: 0,
                 },
                 AudioTrack {
+                    language: None,
                     codec: AudioCodec::Aac,
                     default: false,
                     id: Some(2),

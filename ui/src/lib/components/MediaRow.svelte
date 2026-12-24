@@ -3,6 +3,7 @@
   import RatingMark from './RatingMark.svelte';
   import Scores from './Scores.svelte';
   import Cover from './Cover.svelte';
+  import DownloadRing from './DownloadRing.svelte';
   import { caption, isListing, latestAvailable } from '../discovery';
   import { describeMedia, mediaKey, type Media } from '../collection';
   import { watchedFraction, resumePosition } from '../library';
@@ -11,6 +12,7 @@
   import { formatTime } from '../seekbar';
   interface Props {
     heading: string;
+    summary?: import('svelte').Snippet<[Media]>;
     total?: number;
     more?: () => void;
     onEdge?: (near: boolean) => void;
@@ -22,7 +24,7 @@
     isBusy?: (item: Media) => boolean;
     grid?: boolean;
     posters?: boolean;
-    transfer?: (item: Media) => { label: string; progress: number } | null;
+    transfer?: (item: Media) => { label: string; progress: number | null; paused: boolean } | null;
     onDownload?: (item: Media) => void;
     inLibrary?: (item: Media) => boolean;
     editorial?: boolean;
@@ -32,6 +34,7 @@
   }
   let {
     heading,
+    summary,
     total = 0,
     more,
     onEdge,
@@ -111,6 +114,7 @@
     if (isListing(item)) return caption(item);
     const meta = describeMedia(item);
     const entry = progress(item);
+    if (entry?.completed) return meta.kind === 'TV Shows' ? meta.sub + ' · Watched' : 'Watched';
     if (entry && resumePosition(entry) !== null) {
       const remaining = entry.durationSecs
         ? String(Math.max(1, Math.ceil((entry.durationSecs - entry.positionSecs) / 60))) +
@@ -177,132 +181,148 @@
         {@const entry = progress(item)}
         {@const busy = isBusy?.(item) ?? false}
         {@const resume = entry && resumePosition(entry) !== null}
-        <article>
-          <button
-            class="tile"
-            title={item.title}
-            aria-describedby={[
-              latest ? rowId + '-latest-' + String(index) : '',
-              state === null
-                ? rowId + '-offline-' + String(index)
-                : listing?.details
-                  ? rowId + '-scores-' + String(index)
-                  : undefined,
-            ]
+        {@const watched = resume ? watchedFraction(entry) : 0}
+        {@const percent =
+          state && state.progress !== null ? Math.floor(state.progress * 100) : null}
+        {@const transferText = state
+          ? [state.label, percent === null ? null : String(percent) + '% downloaded']
               .filter(Boolean)
-              .join(' ') || undefined}
-            aria-label={listing
-              ? (ranked
-                  ? 'Top rated: '
-                  : listing.rows.length
-                    ? 'View sources for '
-                    : 'Search sources for ') + listing.title
-              : groupLabel?.(item)
-                ? 'Episodes of ' + meta.title
-                : (resume ? 'Resume ' : 'Play ') + meta.title}
-            disabled={busy}
-            onclick={() => {
-              onPlay(item);
-            }}
-          >
-            <div class="image">
-              <Cover {item} poster={posters} />
-              {#if latest}
-                <span
-                  class="episode-tag"
-                  class:local={!listing}
-                  id={rowId + '-latest-' + String(index)}
-                  title={listing
-                    ? 'Latest available from your sources'
-                    : 'Latest available offline'}
-                >
-                  {listing ? 'Latest' : 'Offline'}
-                  {latest}
-                </span>
-              {/if}
-              {#if ranked}<span class="ranking">{index + 1}</span>{/if}
-              {#if state === null}
-                <span
-                  class="offline"
-                  title="Available offline"
-                  id={rowId + '-offline-' + String(index)}
-                >
-                  <svg viewBox="0 0 24 24" role="img" aria-label="Available offline"
-                    ><path d="M12 4v11m-5-5 5 5 5-5M5 18v2h14v-2" /></svg
-                  >
-                </span>
-              {/if}
-              {#if entry?.completed && !state}<span class="done" title="Watched">✓</span>{/if}
-              {#if isAdult(item)}<span class="badge">18+</span>{/if}
-              {#if editorial && meta.pick}<span class="length">{meta.pick.runtime}</span>{/if}
-
-              {#if state}<div class="transfer-shade"></div>{/if}
-              <div class="shade" class:busy>
-                <span
-                  >{#if busy}<i></i>{:else if listing && !listing.rows.length}<svg
-                      class="search"
-                      viewBox="0 0 24 24"
-                      ><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg
-                    >{:else if listing}<svg viewBox="0 0 24 24"
-                      ><path
-                        d="M5 4h3v3H5zm5 0h10v3H10zm-5 6h3v3H5zm5 0h10v3H10zm-5 6h3v3H5zm5 0h10v3H10z"
-                      /></svg
-                    >{:else}<svg viewBox="0 0 24 24"
-                      ><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" /></svg
-                    >{/if}</span
-                >
-              </div>
-              {#if state}
-                <div class="progress">
-                  <div style:width={String(100 * state.progress) + '%'}></div>
-                </div>
-              {:else if entry && !entry.completed && entry.positionSecs > 0}
-                <div class="progress">
-                  <div style:width={String(100 * watchedFraction(entry)) + '%'}></div>
-                </div>
-              {/if}
-            </div>
-            <div class="label" class:full={listing !== null}>
-              <strong>{listing ? listing.details?.title || listing.title : meta.title}</strong
-              ><small
-                >{groupLabel?.(item) ??
-                  (state
-                    ? (meta.kind === 'TV Shows' ? meta.sub + ' · ' : '') + state.label
-                    : subtitle(item))}</small
-              >
-              {#if listing?.details}<Scores
-                  id={rowId + '-scores-' + String(index)}
-                  info={listing.details}
-                  compact
-                />{/if}
-            </div>
-          </button>
-          {#if onDetails}
+              .join(' · ')
+          : 'Available offline'}
+        <article>
+          <div class="card">
             <button
-              class="more"
-              aria-label={'Details for ' + meta.title}
-              title="Details and artwork"
+              class="tile"
+              title={item.title}
+              aria-describedby={[
+                latest ? rowId + '-latest-' + String(index) : '',
+                watched ? rowId + '-watched-' + String(index) : '',
+                state !== undefined
+                  ? rowId + '-transfer-' + String(index)
+                  : listing?.details
+                    ? rowId + '-scores-' + String(index)
+                    : undefined,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined}
+              aria-label={listing
+                ? (ranked
+                    ? 'Top rated: '
+                    : listing.rows.length
+                      ? 'View sources for '
+                      : 'Search sources for ') + listing.title
+                : groupLabel?.(item)
+                  ? 'Episodes of ' + meta.title
+                  : (resume ? 'Resume ' : 'Play ') + meta.title}
+              disabled={busy}
               onclick={() => {
-                onDetails(item);
-              }}>•••</button
-            >
-          {:else if editorial && onDownload}
-            <button
-              class="more plus"
-              disabled={inLibrary?.(item)}
-              aria-label={(inLibrary?.(item) ? 'In Library: ' : 'Download ') + meta.title}
-              title={inLibrary?.(item) ? 'In Library' : 'Download'}
-              onclick={() => {
-                onDownload(item);
+                onPlay(item);
               }}
             >
-              <svg viewBox="0 0 24 24"
-                ><path
-                  d={inLibrary?.(item) ? 'm5 12 5 5 10-10' : 'M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4'}
-                /></svg
-              ></button
-            >
-          {/if}
+              <div class="image">
+                <Cover {item} poster={posters} />
+                {#if latest}
+                  <span
+                    class="episode-tag"
+                    class:local={!listing}
+                    id={rowId + '-latest-' + String(index)}
+                    title={listing
+                      ? 'Latest available from your sources'
+                      : 'Latest available offline'}
+                  >
+                    {listing ? 'Latest' : 'Offline'}
+                    {latest}
+                  </span>
+                {/if}
+                {#if !latest && state && meta.episode && !isAdult(item)}
+                  <span class="episode-tag local">{meta.sub}</span>
+                {/if}
+                {#if ranked}<span class="ranking">{index + 1}</span>{/if}
+                {#if state !== undefined}
+                  <span
+                    class="availability"
+                    class:withPercent={percent !== null}
+                    id={rowId + '-transfer-' + String(index)}
+                    title={transferText}
+                    role="img"
+                    aria-label={transferText}
+                  >
+                    <DownloadRing
+                      progress={state?.progress ?? null}
+                      paused={state?.paused ?? false}
+                      complete={state === null}
+                    />
+                    {#if percent !== null}{percent}%{/if}
+                  </span>
+                {/if}
+                {#if isAdult(item)}<span class="badge">18+</span>{/if}
+                {#if editorial && meta.pick}<span class="length">{meta.pick.runtime}</span>{/if}
+
+                <div class="shade" class:busy>
+                  <span
+                    >{#if busy}<i></i>{:else if listing && !listing.rows.length}<svg
+                        class="search"
+                        viewBox="0 0 24 24"
+                        ><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg
+                      >{:else if listing}<svg viewBox="0 0 24 24"
+                        ><path
+                          d="M5 4h3v3H5zm5 0h10v3H10zm-5 6h3v3H5zm5 0h10v3H10zm-5 6h3v3H5zm5 0h10v3H10z"
+                        /></svg
+                      >{:else}<svg viewBox="0 0 24 24"
+                        ><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" /></svg
+                      >{/if}</span
+                  >
+                </div>
+                {#if watched}
+                  <div
+                    class="watch-progress"
+                    id={rowId + '-watched-' + String(index)}
+                    role="img"
+                    title={subtitle(item)}
+                    aria-label={String(Math.floor(watched * 100)) + '% watched · ' + subtitle(item)}
+                  >
+                    <div style:width={String(100 * watched) + '%'}></div>
+                  </div>
+                {/if}
+              </div>
+              <div class="label" class:full={listing !== null}>
+                <strong>{listing ? listing.details?.title || listing.title : meta.title}</strong
+                ><small>{groupLabel?.(item) ?? (state ? state.label : subtitle(item))}</small>
+                {#if listing?.details}<Scores
+                    id={rowId + '-scores-' + String(index)}
+                    info={listing.details}
+                    compact
+                  />{/if}
+              </div>
+            </button>
+            {#if onDetails}
+              <button
+                class="more"
+                aria-label={'Details for ' + meta.title}
+                title="Details and artwork"
+                onclick={() => {
+                  onDetails(item);
+                }}>•••</button
+              >
+            {:else if editorial && onDownload}
+              <button
+                class="more plus"
+                disabled={inLibrary?.(item)}
+                aria-label={(inLibrary?.(item) ? 'In Library: ' : 'Download ') + meta.title}
+                title={inLibrary?.(item) ? 'In Library' : 'Download'}
+                onclick={() => {
+                  onDownload(item);
+                }}
+              >
+                <svg viewBox="0 0 24 24"
+                  ><path
+                    d={inLibrary?.(item) ? 'm5 12 5 5 10-10' : 'M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4'}
+                  /></svg
+                ></button
+              >
+            {/if}
+          </div>
+          {@render summary?.(item)}
         </article>
       {/each}
     </div>
@@ -492,6 +512,9 @@
     min-width: 0;
     scroll-snap-align: start;
   }
+  .card {
+    position: relative;
+  }
   .tile {
     width: 100%;
     display: block;
@@ -588,8 +611,7 @@
     background: #08080e55;
     transition: opacity 0.2s;
   }
-  .shade span,
-  .done {
+  .shade span {
     height: 54px;
     width: 54px;
     background: #fffe;
@@ -607,7 +629,6 @@
   .busy {
     opacity: 1;
   }
-  .done,
   .length,
   .badge {
     position: absolute;
@@ -630,48 +651,43 @@
     top: 9px;
     left: 9px;
   }
-  .done {
-    display: grid;
-    place-items: center;
-    width: 21px;
-    height: 21px;
-  }
-  .offline {
+  .availability {
     position: absolute;
-    display: grid;
-    place-items: center;
     top: 10px;
     right: 10px;
-    width: 27px;
-    height: 27px;
-    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: white;
-    background: rgb(12 12 15 / 68%);
+    background: rgb(12 12 15 / 70%);
     box-shadow: inset 0 0 0 1px #ffffff2b;
     backdrop-filter: blur(12px);
+    z-index: 1;
   }
-  .offline svg {
-    width: 17px;
-    stroke-width: 2.1;
+  .availability.withPercent {
+    padding: 0 10px 0 5px;
   }
-  .transfer-shade {
-    position: absolute;
-    inset: auto 0 0;
-    height: 15%;
-    background: linear-gradient(transparent, #0008);
-  }
-  .progress {
+  .watch-progress {
     position: absolute;
     bottom: 9px;
     left: 11px;
     right: 11px;
-    background: #ffffff57;
+    background: rgb(118 118 122 / 66%);
     height: 4px;
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 0 1px 4px #0004;
+    box-shadow:
+      0 1px 4px #0006,
+      0 0 0 1px #0002;
   }
-  .progress div {
+  .watch-progress div {
     background: white;
     height: 100%;
   }

@@ -4,6 +4,7 @@
    * Filters and sorting over the search results on screen: one compact, wrapping row of
    * menus. They apply at once, without searching again, and stay set for the session.
    */
+  import { audioLabel } from '../audioLanguages';
   import type { SearchResultDto } from '../bindings/SearchResultDto';
   import {
     DEFAULT_FILTERS,
@@ -33,6 +34,14 @@
 
   let more = $state(false);
   const options = $derived(facets(results));
+  const languages = $derived(
+    [
+      ...new Set([
+        ...results.flatMap((r) => audioLabel(r).languages),
+        ...(filters.audioLanguage ? [filters.audioLanguage] : []),
+      ]),
+    ].sort(),
+  );
   // Category is a separate search scope in the main search field.
   const active = $derived(activeFilterCount({ ...filters, category: null }));
   const notVideos = $derived(hiddenNonVideos(results, filters));
@@ -78,6 +87,21 @@
       <option value={r}>{resolutionLabel(r)}</option>
     {/each}
   </select>
+
+  {#if languages.length > 0}
+    <select
+      class="drift-menu"
+      bind:value={filters.audioLanguage}
+      aria-label="Audio language"
+      title="Show only releases that name this audio language"
+      class:set={filters.audioLanguage !== null}
+    >
+      <option value={null}>Any audio</option>
+      {#each languages as language (language)}
+        <option value={language}>{language} audio</option>
+      {/each}
+    </select>
+  {/if}
 
   <button
     class="more action"

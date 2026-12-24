@@ -30,6 +30,9 @@
     muted: boolean;
     volume: number;
     fullscreen: boolean;
+    canAirPlay: boolean;
+    airPlaying: boolean;
+    onAirPlay: (rect: DOMRect) => void;
     status: StatusInfo | null;
     menuOpen?: boolean;
     onTogglePlay: () => void;
@@ -74,6 +77,9 @@
     muted,
     volume,
     fullscreen,
+    canAirPlay,
+    airPlaying,
+    onAirPlay,
     status,
     menuOpen = $bindable(false),
     onTogglePlay,
@@ -470,6 +476,26 @@
           {/if}
         </div>
 
+        {#if canAirPlay}
+          <button
+            type="button"
+            class="icon airplay"
+            aria-label="AirPlay"
+            aria-pressed={airPlaying}
+            title={airPlaying ? 'Change AirPlay output' : 'AirPlay'}
+            onclick={(event) => {
+              onAirPlay(event.currentTarget.getBoundingClientRect());
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="none"
+                d="M6.75 17h-1a2.5 2.5 0 0 1-2.5-2.5V7a2.5 2.5 0 0 1 2.5-2.5h12.5A2.5 2.5 0 0 1 20.75 7v7.5a2.5 2.5 0 0 1-2.5 2.5h-1"
+              />
+              <path d="M12 14 7 20.5h10z" stroke="none" />
+            </svg>
+          </button>
+        {/if}
         <button
           type="button"
           class="icon quiet"
@@ -1004,6 +1030,11 @@
   .row button.icon svg {
     width: 24px;
     height: 24px;
+  }
+  .player-tools button.airplay[aria-pressed='true'] {
+    color: #101012;
+    background: #fff;
+    border-radius: 50%;
   }
   .player-tools button.icon.quiet {
     opacity: 1;

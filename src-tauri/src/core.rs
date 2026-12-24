@@ -85,6 +85,8 @@ pub(crate) struct ActiveStream {
     pub(crate) source: Arc<dyn MediaSource>,
     /// Converts audio once the player asks for it.
     pub(crate) converter: Option<Converter>,
+    #[cfg(target_os = "macos")]
+    pub(crate) airplay: crate::airplay::Preparation,
     /// A new seek or stream stop cancels a conversion still starting.
     pub(crate) conversion_request: crate::latest::Latest,
 }
@@ -175,6 +177,11 @@ impl Core {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&id)?;
+        #[cfg(target_os = "macos")]
+        {
+            removed.airplay.request.cancel();
+            crate::airplay::native::stop(id);
+        }
         removed.conversion_request.cancel();
         // Stops the audio conversion, if any: its output, then (dropped) FFmpeg and its input.
         if let Some(converter) = removed.converter.take() {

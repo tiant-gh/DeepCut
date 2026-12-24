@@ -8,6 +8,7 @@
  * default order ("Best match"); the other sorts are stable, so ties keep that order.
  */
 
+import { audioLabel } from './audioLanguages';
 import type { SearchResultDto } from './bindings/SearchResultDto';
 
 export type SortKey =
@@ -23,6 +24,7 @@ export type SortKey =
 
 export interface SearchFilters {
   sort: SortKey;
+  audioLanguage: string | null;
   /** Top-level category (`Movies`, `TV`), or null for all. */
   category: string | null;
   /** Indexer that listed the result, or null for all. */
@@ -47,6 +49,7 @@ export interface SearchFilters {
 
 export const DEFAULT_FILTERS: Readonly<SearchFilters> = {
   sort: 'relevance',
+  audioLanguage: null,
   category: null,
   indexer: null,
   minSeeders: 0,
@@ -239,6 +242,12 @@ export function matches(result: SearchResultDto, filters: SearchFilters): boolea
     if (top === null || !sameText(top, filters.category)) {
       return false;
     }
+  }
+  if (
+    filters.audioLanguage !== null &&
+    !audioLabel(result).languages.includes(filters.audioLanguage)
+  ) {
+    return false;
   }
   if (filters.indexer !== null) {
     const wanted = filters.indexer;
