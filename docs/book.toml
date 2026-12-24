@@ -1,0 +1,13 @@
+[book]
+title = "TorrentPlayer Developer Guide"
+authors = ["The TorrentPlayer Contributors"]
+language = "en"
+src = "."
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/torrentplayer/torrentplayer"
+edit-url-template = "https://github.com/torrentplayer/torrentplayer/edit/main/docs/{path}"

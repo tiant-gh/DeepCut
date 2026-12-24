@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-film-press"
+description = "Enables the film_press command without any pre-configured scope."
+commands.allow = ["film_press"]
+
+[[permission]]
+identifier = "deny-film-press"
+description = "Denies the film_press command without any pre-configured scope."
+commands.deny = ["film_press"]

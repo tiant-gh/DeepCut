@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": ["binaries/torrentplayer-ffmpeg"],
+    "resources": {
+      "../FILM-CREDITS.md": "licenses/Film Credits.md",
+      "../LICENSE-MIT": "licenses/TorrentPlayer-MIT.txt",
+      "../LICENSE-APACHE": "licenses/TorrentPlayer-APACHE.txt",
+      "../THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md",
+      "binaries/LICENSE.md": "ffmpeg/LICENSE.md",
+      "binaries/COPYING.LGPLv2.1": "ffmpeg/COPYING.LGPLv2.1"
+    }
+  }
+}

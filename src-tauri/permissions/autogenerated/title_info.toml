@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-title-info"
+description = "Enables the title_info command without any pre-configured scope."
+commands.allow = ["title_info"]
+
+[[permission]]
+identifier = "deny-title-info"
+description = "Denies the title_info command without any pre-configured scope."
+commands.deny = ["title_info"]

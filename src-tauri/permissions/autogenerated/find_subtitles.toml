@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-find-subtitles"
+description = "Enables the find_subtitles command without any pre-configured scope."
+commands.allow = ["find_subtitles"]
+
+[[permission]]
+identifier = "deny-find-subtitles"
+description = "Denies the find_subtitles command without any pre-configured scope."
+commands.deny = ["find_subtitles"]

@@ -1,0 +1,101 @@
+name: DeepCut installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: Installers to build
+        options: [both, windows, macos]
+        default: both
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_RELEASE_LTO: 'false'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+  CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'windows' && '["windows"]' || inputs.platform == 'macos' && '["macos"]' || '["windows","macos"]') }}
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-2025' || 'macos-15' }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install dependencies and check versions
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          npm ci --prefix ui
+          version=$(node -p 'require("./ui/package.json").version')
+          grep -Fqx "version = \"$version\"" Cargo.toml
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          npm --prefix ui run check
+          npm --prefix ui test
+      - name: Build Windows playback helper and installer
+        if: runner.os == 'Windows'
+        run: |
+          (
+            export PATH="/c/mingw64/bin:$PATH" MAKE=mingw32-make
+            export TMPDIR="$(cygpath -u "$RUNNER_TEMP")" TMP="$(cygpath -m "$RUNNER_TEMP")" TEMP="$(cygpath -m "$RUNNER_TEMP")"
+            bash scripts/build-ffmpeg.sh x86_64-pc-windows-msvc src-tauri/binaries
+          )
+          npm --prefix ui run tauri -- build --bundles nsis --config src-tauri/tauri.sidecar.conf.json -- --locked
+      - name: Install and launch DeepCut in an isolated profile
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/check-windows.ps1
+      - name: Build a universal Mac app and verify its disk image
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin
+          bash scripts/build-ffmpeg.sh aarch64-apple-darwin src-tauri/binaries
+          bash scripts/build-ffmpeg.sh x86_64-apple-darwin src-tauri/binaries
+          npm --prefix ui run tauri -- build --bundles app --config src-tauri/tauri.sidecar.conf.json -- --locked
+          npm --prefix ui run tauri -- build --target x86_64-apple-darwin --bundles app --config src-tauri/tauri.sidecar.conf.json -- --locked
+          bash scripts/package-mac.sh
+      - name: Include exact playback helper source
+        run: bash scripts/build-ffmpeg.sh source release-assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: DeepCut-${{ matrix.platform }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: DeepCut-*
+          merge-multiple: true
+          path: installers
+      - name: Stage verified installers and checksums for release
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum DeepCut-*.exe DeepCut-*.dmg ffmpeg-*.tar.xz > SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --draft --title "DeepCut $TAG" --notes "See README.md for installation and signing information." DeepCut-*.exe DeepCut-*.dmg ffmpeg-*.tar.xz SHA256SUMS.txt
