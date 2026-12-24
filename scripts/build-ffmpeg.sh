@@ -91,8 +91,8 @@ tar -xJf "$tarball" -C "$src" --strip-components=1
 
 cd "$src"
 ./configure \
-  "${platform[@]}" \
   --disable-everything \
+  "${platform[@]}" \
   --disable-autodetect \
   --disable-programs \
   --enable-ffmpeg \
