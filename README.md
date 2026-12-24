@@ -1,35 +1,46 @@
 # DeepCut
 
-A personal movie and TV library for Windows and macOS. Browse Discovery, open a magnet link or torrent, and play while downloading. Completed files stay on your device. DeepCut groups shows by season, finds subtitles, and keeps your playback position.
+DeepCut is a free, open-source movie and TV player for Mac and Windows. Open a torrent, press **Play**, and start watching as soon as enough of the video has arrived. The download continues in the background while DeepCut is open. Come back tomorrow and the same poster takes you right back to where you stopped.
+
+[**Download for Mac**](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-macOS-universal.dmg) · [**Download for Windows**](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-Windows-x64-Setup.exe) · [All releases](https://github.com/tiant-gh/DeepCut/releases) · [Install with an agent](INSTALL.md#installing-with-an-agent)
+
+![DeepCut Library with Tears of Steel ready to resume and five posters showing offline and downloading titles](docs/images/library.jpg)
 
 ## Installation
 
-[Download the latest release](https://github.com/tiant-gh/DeepCut/releases/latest) while signed in to an account with repository access. Choose an installer under **Assets**, not the source archive.
+Choose one installer. You don’t need a GitHub account, a separate torrent client, or any developer tools.
 
-| Computer | File | Install |
+| Computer | Download DeepCut 0.4.0 | What to do |
 | --- | --- | --- |
-| Windows 11 or Windows 10 x64 | `DeepCut-…-Windows-x64-Setup.exe` | Run setup and launch DeepCut from Start. Setup may need internet access to install Microsoft Edge WebView2. |
-| Mac with Apple silicon or Intel, macOS 12+ | `DeepCut-…-macOS-universal.dmg` | Open the disk image, drag DeepCut into Applications, eject the image, then open the app from Applications. |
+| Mac · macOS 12 or later · Apple silicon or Intel | [Mac disk image](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-macOS-universal.dmg) | Open the image, drag **DeepCut** to **Applications**, eject the image, then open DeepCut from Applications. |
+| Windows 10 or 11 · x64 | [Windows setup](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-Windows-x64-Setup.exe) | Run setup, then open **DeepCut** from Start. Stay online in case setup needs to install Microsoft WebView2. |
 
-These are personal builds. The Windows executable has no publisher certificate. The Mac app is ad hoc signed and not notarized. Your system may warn about or block the first launch. If you trust the download and macOS asks for confirmation, see [Apple’s instructions](https://support.apple.com/102445). To check a download against `SHA256SUMS.txt`, use `Get-FileHash <file>` in PowerShell or `shasum -a 256 <file>` in Terminal.
+**First launch:** macOS may block the app because it’s ad hoc signed and not notarized. Windows may warn about an unknown publisher because the installer is unsigned. [Check your download or get help opening the app](INSTALL.md).
 
-[Read the user guide](README-DEEPCUT.md) for playback, subtitle timing, storage, and privacy settings. Your library and downloads are local to each computer. Peers can receive pieces while you download; sharing stops after completion by default. Use media you have permission to share.
+## Watch your first film
 
-## Building
+1. Open **Discovery**. Try *Sintel*, a short film from the Blender Foundation, in **Open Films & Classics**. You can also paste a magnet link into search or drop a `.torrent` file onto the window.
+2. Choose **Play** to watch now or the download arrow to save for later. If there are several versions, compare the picture quality, size, and number of people sharing each one.
+3. Open **Library** to resume watching. A progress bar means the file is downloading. A download icon on the poster means it’s available offline. For a series, select the poster to choose a season and episode.
 
-Install Node.js 22+, Rust via rustup (see `rust-toolchain.toml`), and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/). The [installer workflow](.github/workflows/installers.yml) contains the full commands, including the Windows MSVC/MinGW setup and the two Mac architectures.
+| Find a version that fits | See how much is left |
+| --- | --- |
+| [![Discovery comparing three sample releases of Sintel](docs/images/search.jpg)](docs/images/search.jpg) | [![Sintel download details with Resume and Pause Download controls](docs/images/details.jpg)](docs/images/details.jpg) |
 
-From the project root, run `npm ci --prefix ui`. For a native Apple silicon build, run:
+DeepCut looks for English subtitles automatically. Open **CC** in the player to choose a different language, adjust timing, or change the text size and background. The meter beside Settings shows active transfers and data usage.
 
-```sh
-bash scripts/build-ffmpeg.sh aarch64-apple-darwin src-tauri/binaries
-npm --prefix ui run tauri -- build --bundles app --config src-tauri/tauri.sidecar.conf.json -- --locked
-```
+**Where your files go.** Downloads, history, and preferences stay on this computer. Choose a folder in **Settings → Storage**. Deleting a download from DeepCut also removes its saved files. [Read the user guide](README-DEEPCUT.md) for storage, subtitle sync, sharing, and privacy controls.
 
-On an Intel Mac, substitute `x86_64-apple-darwin`. On Windows x64 use Git Bash with MinGW on PATH, set `MAKE=mingw32-make` for the helper build, substitute `x86_64-pc-windows-msvc`, and use `--bundles nsis`. The Windows app itself uses Rust MSVC. Output is under `target/release/bundle`.
+**What goes online.** Discovery, searches, covers, and online subtitles use external services. Availability depends on those services and on peers. BitTorrent peers can see your IP address and receive pieces while you download. Sharing stops after completion by default. Only download and share media you have permission to use.
 
-Run **Actions → DeepCut installers → Run workflow** for test builds. A matching version tag such as `v0.4.0` builds both installers and prepares a draft release with checksums and the matching FFmpeg source.
+## Credits and license
 
-## Credits
+DeepCut is an independent project by [tiant-gh](https://github.com/tiant-gh), built on [**TorrentPlayer 0.3.3**](https://github.com/torrentplayer/torrentplayer/releases/tag/v0.3.3). Thank you to the TorrentPlayer contributors for the torrent engine, playback pipeline, and desktop app that made this project possible. DeepCut adds a poster library, Discovery, TV episode browsing, and subtitle matching and timing.
 
-Based on [TorrentPlayer 0.3.3](https://github.com/torrentplayer/torrentplayer). Source code is available under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE). See [third-party notices](THIRD_PARTY_NOTICES.md) and [artwork credits](FILM-CREDITS.md). The separate FFmpeg helper is built from verified LGPL source by [this script](scripts/build-ffmpeg.sh). Technical notes inherited from TorrentPlayer describe the upstream project; use the workflow and guide above for DeepCut.
+The source is available under your choice of [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE). DeepCut uses Rust, Tauri, and Svelte. The separate FFmpeg playback helper is LGPL licensed; its matching source is included with each release. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Screenshots show the DeepCut interface with sample search results and transfer data. *Tears of Steel*, *Sintel*, and *Big Buck Bunny* © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Classic posters are from Wikimedia Commons. [Full film and artwork credits](FILM-CREDITS.md).
+
+## Building from source
+
+For contributors: [build instructions](docs/release.md#building-locally) · [installer workflow](.github/workflows/installers.yml) · [changelog](CHANGELOG.md) · [report a problem](https://github.com/tiant-gh/DeepCut/issues).

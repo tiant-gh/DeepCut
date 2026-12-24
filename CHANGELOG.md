@@ -7,6 +7,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+First DeepCut release, based on [TorrentPlayer 0.3.3](https://github.com/torrentplayer/torrentplayer/releases/tag/v0.3.3).
+
+- Browse films, TV seasons and episodes in Discovery. Compare releases or open your own link.
+- Resume playback, track downloads and find offline titles in a single poster library.
+- Look up English subtitles, adjust their appearance and sync them to supported videos.
+- Monitor transfers and choose whether to keep sharing after downloads finish.
+- Install from a Windows x64 setup program or one Mac disk image for Apple silicon and Intel.
+
+Earlier entries below describe TorrentPlayer releases and link to the upstream project.
+
 ## [0.3.3] - 2026-10-28
 
 ### Fixed
@@ -759,7 +771,8 @@ The first public preview: stream any torrent, video or audio, and skip to any mo
   never unmuted. It now mutes only when the autoplay policy refuses sound, then shows a "click
   to unmute" button. Interruptions are retried with the sound unchanged.
 
-[Unreleased]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/tiant-gh/DeepCut/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/tiant-gh/DeepCut/releases/tag/0.4.0
 [0.3.3]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.0...v0.3.1

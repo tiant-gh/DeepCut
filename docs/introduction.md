@@ -1,5 +1,7 @@
 # Introduction
 
+> These are the original TorrentPlayer technical notes. For DeepCut, start with [installation](../INSTALL.md), the [user guide](../README-DEEPCUT.md), or [building and releasing DeepCut](release.md).
+
 This guide is for people who work on TorrentPlayer: how it is designed, why, and how to build, test,
 benchmark, and release it. If you only want to use TorrentPlayer, start with the
 [README](https://github.com/torrentplayer/torrentplayer#readme) and the

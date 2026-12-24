@@ -85,6 +85,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: DeepCut-*
@@ -97,5 +104,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          sha256sum DeepCut-*.exe DeepCut-*.dmg ffmpeg-*.tar.xz > SHA256SUMS.txt
-          gh release create "$TAG" --verify-tag --draft --title "DeepCut $TAG" --notes "See README.md for installation and signing information." DeepCut-*.exe DeepCut-*.dmg ffmpeg-*.tar.xz SHA256SUMS.txt
+          node ../scripts/release-manifest.mjs . "$TAG"
+          gh release create "$TAG" --verify-tag --draft --title "DeepCut $TAG" --notes "See https://github.com/$GH_REPO/blob/$TAG/INSTALL.md for installation and verification. Built on TorrentPlayer." DeepCut-*.exe DeepCut-*.dmg ffmpeg-*.tar.xz install.json SHA256SUMS.txt

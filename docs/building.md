@@ -1,5 +1,7 @@
 # Building and development
 
+> This page covers the upstream TorrentPlayer project. For DeepCut use [Building locally](release.md#building-locally).
+
 ## Prerequisites
 
 Install the toolchains listed in the [README](../README.md#building-from-source). `rustup`

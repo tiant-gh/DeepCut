@@ -1,6 +1,6 @@
 # DeepCut for Windows and macOS
 
-DeepCut is a personal media player based on TorrentPlayer 0.3.3, built with Rust, Tauri and Svelte. See [the installation guide](https://github.com/tiant-gh/DeepCut#installation) for downloads and build instructions. Keyboard shortcuts below use ⌘ on Mac and Ctrl on Windows.
+DeepCut is a personal media player based on [TorrentPlayer 0.3.3](https://github.com/torrentplayer/torrentplayer/releases/tag/v0.3.3), built with Rust, Tauri and Svelte. See [the installation guide](https://github.com/tiant-gh/DeepCut/blob/main/INSTALL.md) for downloads and first launch. Keyboard shortcuts below use ⌘ on Mac and Ctrl on Windows.
 
 ## Watch and save
 
