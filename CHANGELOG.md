@@ -7,6 +7,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- Check for new releases at startup or in **Settings → About**. Select **Install and restart** to apply a signed update on Windows or Mac. Users of 0.4.0 need to install 0.5.0 manually once.
+
+### Changed
+
+- Discovery now shows only identified movies and TV shows. Unmatched releases are still available through direct search.
+
+### Fixed
+
+- Keep season and episode controls in place as titles, search progress and results change.
+- Give recent searches room to wrap and keep filters clickable when the search field loses focus.
+- Prevent the bottoms of letters from being clipped in featured, search and Library titles.
+
 ## [0.4.0] - 2026-12-24
 
 First DeepCut release, based on [TorrentPlayer 0.3.3](https://github.com/torrentplayer/torrentplayer/releases/tag/v0.3.3).
@@ -771,7 +787,8 @@ The first public preview: stream any torrent, video or audio, and skip to any mo
   never unmuted. It now mutes only when the autoplay policy refuses sound, then shows a "click
   to unmute" button. Interruptions are retried with the sound unchanged.
 
-[Unreleased]: https://github.com/tiant-gh/DeepCut/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/tiant-gh/DeepCut/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/tiant-gh/DeepCut/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tiant-gh/DeepCut/releases/tag/0.4.0
 [0.3.3]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/torrentplayer/torrentplayer/compare/v0.3.1...v0.3.2

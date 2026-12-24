@@ -37,9 +37,22 @@ npm --prefix ui run tauri -- build --bundles nsis --config src-tauri/tauri.sidec
 
 Look in `target/release/bundle`. Run `cargo test -p torrentplayer-app --locked` after building the frontend. The Windows smoke test installs an app; use it only on a disposable test machine.
 
+## Set up update signing once
+
+Run `npm --prefix ui run tauri -- signer generate -w <absolute-path-outside-the-repo>` on a trusted machine. Choose a password. Back up the key and password securely: installed apps trust this public key, so losing the private key requires a manual upgrade. Never commit either private value.
+
+In **Settings → Secrets and variables → Actions** on GitHub, create:
+
+- **Variable** `TAURI_SIGNING_PUBLIC_KEY`: the contents of the generated `.pub` file, not its path.
+- **Secret** `TAURI_SIGNING_PRIVATE_KEY`: the contents of the private key file.
+- **Secret** `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the password entered when generating the key.
+
+Only the public value is compiled into the app. Without it, local builds report that updates are unavailable and make no update requests. Only the tagged draft job uses the private key. Protect release tags and restrict who can change the workflow and signing configuration. The updater signature does not replace Windows publisher signing or Apple notarization.
+
 ## Publishing a release
 
 1. Update the version in `Cargo.toml` and `ui/package.json`, refresh both lockfiles, review third-party notices and film credits, and update the changelog and README download links.
 2. **Actions → DeepCut installers → Run workflow** builds one or both platforms for testing. A tag matching the app version, such as `v0.4.1`, builds both and stages a draft release. The first release used the unprefixed tag `0.4.0`.
 3. The Windows job runs setup in a fresh profile, checks the helper and looks for a responsive window. The Mac job checks both architectures, ad hoc signing and the disk image. Test opening the packaged app on each platform and check the version. Document signing and any known limitations in the notes.
-4. The draft job runs `node scripts/release-manifest.mjs release-assets <tag>` with both installers and the matching FFmpeg source assembled in one folder. It generates `install.json` and `SHA256SUMS.txt`. If an asset changes, regenerate both. Compare the uploaded digests, review the draft, then publish and check the latest release and its download links when signed out.
+4. The draft job signs the final NSIS `.exe` and universal `.app.tar.gz` using `tauri signer sign --app-version <version>`. The archive contains the same signed `DeepCut.app` as the DMG. `node scripts/release-manifest.mjs release-assets <tag>` expects both installers, the app archive, both adjacent `.sig` files and the FFmpeg source. It generates `install.json`, `latest.json` (with embedded signatures) and `SHA256SUMS.txt`. Re-sign and regenerate if assets change.
+5. Review the draft and digests, then publish as the latest stable release. Check `https://github.com/tiant-gh/DeepCut/releases/latest/download/latest.json` signed out. On a previous updater-enabled install of each platform, check **Settings → About**, install, and verify the new version after restart. Users of 0.4.0 must install an updater-enabled build manually once.

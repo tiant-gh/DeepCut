@@ -2,7 +2,7 @@
 
 DeepCut is a free, open-source movie and TV player for Mac and Windows. Open a torrent, press **Play**, and start watching as soon as enough of the video has arrived. The download continues in the background while DeepCut is open. Come back tomorrow and the same poster takes you right back to where you stopped.
 
-[**Download for Mac**](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-macOS-universal.dmg) · [**Download for Windows**](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-Windows-x64-Setup.exe) · [All releases](https://github.com/tiant-gh/DeepCut/releases) · [Install with an agent](INSTALL.md#installing-with-an-agent)
+[**Download for Mac**](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-macOS-universal.dmg) · [**Download for Windows**](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-Windows-x64-Setup.exe) · [All releases](https://github.com/tiant-gh/DeepCut/releases) · [Install with an agent](INSTALL.md#installing-with-an-agent)
 
 ![DeepCut Library with Tears of Steel ready to resume and five posters showing offline and downloading titles](docs/images/library.jpg)
 
@@ -10,10 +10,10 @@ DeepCut is a free, open-source movie and TV player for Mac and Windows. Open a t
 
 Choose one installer. You don’t need a GitHub account, a separate torrent client, or any developer tools.
 
-| Computer | Download DeepCut 0.4.0 | What to do |
+| Computer | Download DeepCut 0.5.0 | What to do |
 | --- | --- | --- |
-| Mac · macOS 12 or later · Apple silicon or Intel | [Mac disk image](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-macOS-universal.dmg) | Open the image, drag **DeepCut** to **Applications**, eject the image, then open DeepCut from Applications. |
-| Windows 10 or 11 · x64 | [Windows setup](https://github.com/tiant-gh/DeepCut/releases/download/0.4.0/DeepCut-0.4.0-Windows-x64-Setup.exe) | Run setup, then open **DeepCut** from Start. Stay online in case setup needs to install Microsoft WebView2. |
+| Mac · macOS 12 or later · Apple silicon or Intel | [Mac disk image](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-macOS-universal.dmg) | Open the image, drag **DeepCut** to **Applications**, eject the image, then open DeepCut from Applications. |
+| Windows 10 or 11 · x64 | [Windows setup](https://github.com/tiant-gh/DeepCut/releases/download/v0.5.0/DeepCut-0.5.0-Windows-x64-Setup.exe) | Run setup, then open **DeepCut** from Start. Stay online in case setup needs to install Microsoft WebView2. |
 
 **First launch:** macOS may block the app because it’s ad hoc signed and not notarized. Windows may warn about an unknown publisher because the installer is unsigned. [Check your download or get help opening the app](INSTALL.md).
 
@@ -31,7 +31,7 @@ DeepCut looks for English subtitles automatically. Open **CC** in the player to 
 
 **Where your files go.** Downloads, history, and preferences stay on this computer. Choose a folder in **Settings → Storage**. Deleting a download from DeepCut also removes its saved files. [Read the user guide](README-DEEPCUT.md) for storage, subtitle sync, sharing, and privacy controls.
 
-**What goes online.** Discovery, searches, covers, and online subtitles use external services. Availability depends on those services and on peers. BitTorrent peers can see your IP address and receive pieces while you download. Sharing stops after completion by default. Only download and share media you have permission to use.
+**What goes online.** Discovery, searches, covers, and online subtitles use external services. Builds with [in-app updates](INSTALL.md#updating-and-removing-the-app) check GitHub Releases at startup and download an update only when you approve it. Availability depends on those services and on peers. BitTorrent peers can see your IP address and receive pieces while you download. Sharing stops after completion by default. Only download and share media you have permission to use.
 
 ## Credits and license
 

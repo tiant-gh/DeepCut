@@ -533,7 +533,7 @@
     font-size: clamp(18px, 1.75cqw, 27px);
     font-weight: 650;
     letter-spacing: -0.03em;
-    line-height: 1.12;
+    line-height: 1.34;
     text-align: left;
     overflow-wrap: anywhere;
     display: -webkit-box;

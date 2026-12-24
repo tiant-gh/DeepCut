@@ -125,6 +125,8 @@
   let localError = $state<string | null>(null);
   let searches = $state.raw<Search[]>([]);
   let recent = $state.raw<string[]>([]);
+  let recentRow = $state<HTMLDivElement>();
+  let holdRecent = $state(false);
   let filters = $state<SearchFilters>({ ...DEFAULT_FILTERS });
   let preload = $state<PreloadStatusDto | null>(null);
   let preloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -650,7 +652,19 @@
   }
 </script>
 
-<section class="add" aria-label="Discovery">
+<svelte:window
+  onpointerup={() => (holdRecent = false)}
+  onpointercancel={() => (holdRecent = false)}
+/>
+
+<section
+  class="add"
+  aria-label="Discovery"
+  onpointerdown={() => {
+    // Keep the clicked filter under the pointer when the search field loses focus.
+    holdRecent = !!recentRow?.offsetHeight;
+  }}
+>
   <div class="hero">
     <h1>Discovery</h1>
     <form onsubmit={submit} role="search">
@@ -716,6 +730,28 @@
         >Sources</button
       >
     </div>
+    {#if !hasResults && recent.length}
+      <div class="recent" class:held={holdRecent} bind:this={recentRow}>
+        <h2>Recent searches</h2>
+        {#each recent as query (query)}
+          <button
+            class="chip"
+            title={query}
+            onclick={() => {
+              searchAgain(query);
+            }}>{query}</button
+          >
+        {/each}
+        <button
+          class="link"
+          aria-label="Clear recent searches"
+          onclick={() => {
+            recent = [];
+            queryInput?.focus();
+          }}>Clear</button
+        >
+      </div>
+    {/if}
   </div>
   <input
     bind:this={fileInput}
@@ -725,55 +761,6 @@
     onchange={chosen}
   />
 
-  <p class="status" aria-live="polite">
-    {#if searching}
-      <!-- How many sources are left is shown with the results, out of this live region. -->
-      Searching your sources…
-      <button type="button" class="link" onclick={stop}>Stop</button>
-    {:else if localError ?? error ?? active?.error}
-      <span role="alert">{localError ?? error ?? active?.error}</span>
-    {:else if busy}
-      Fetching torrent details…
-    {:else if active?.stopped}
-      Search stopped.
-    {/if}
-  </p>
-
-  {#if !hasResults}
-    {#if recent.length}
-      <div class="subheading history">
-        <h2>Recent searches</h2>
-        <button
-          class="link"
-          onclick={() => {
-            recent = [];
-          }}>Clear</button
-        >
-      </div>
-      <div class="recent">
-        {#each recent as query (query)}<button
-            class="chip"
-            onclick={() => {
-              searchAgain(query);
-            }}>{query}</button
-          >{/each}
-      </div>
-    {/if}
-  {/if}
-  <div hidden={hasResults}>
-    <Spotlight
-      activePage={activePage && !hasResults}
-      {inLibrary}
-      {onDownload}
-      onView={viewSources}
-      find={(title: string) => {
-        link = title;
-        void search(title);
-      }}
-      isBusy={(item: Media) => isTorrentBusy(item.source, item.infoHash)}
-      onPlay={(item: Media) => onPlay?.(item.source, null, item.infoHash)}
-    />
-  </div>
   {#if active?.listing && (all.length || (active.listing.tv && !active.listing.rows.length)) && !active.listing.details?.restricted}
     <TitleFeature
       items={[active.listing]}
@@ -803,6 +790,33 @@
       />
     {/if}
   {/if}
+  <p class="status" aria-live="polite">
+    {#if searching}
+      <!-- How many sources are left is shown with the results, out of this live region. -->
+      Searching your sources…
+      <button type="button" class="link" onclick={stop}>Stop</button>
+    {:else if localError ?? error ?? active?.error}
+      <span role="alert">{localError ?? error ?? active?.error}</span>
+    {:else if busy}
+      Fetching torrent details…
+    {:else if active?.stopped}
+      Search stopped.
+    {/if}
+  </p>
+  <div hidden={hasResults}>
+    <Spotlight
+      activePage={activePage && !hasResults}
+      {inLibrary}
+      {onDownload}
+      onView={viewSources}
+      find={(title: string) => {
+        link = title;
+        void search(title);
+      }}
+      isBusy={(item: Media) => isTorrentBusy(item.source, item.infoHash)}
+      onPlay={(item: Media) => onPlay?.(item.source, null, item.infoHash)}
+    />
+  </div>
   {#if active?.response && !searching}
     {#each active.response.indexers.filter((i) => i.error && ['Internet Archive', 'Local Jackett', 'Emberglow'].includes(i.name)) as source (source.name)}
       <p class="issue">
@@ -863,8 +877,7 @@
 </section>
 
 <style>
-  .add:not(:has(form:focus-within, .history:focus-within, .recent:focus-within)) .history,
-  .add:not(:has(form:focus-within, .history:focus-within, .recent:focus-within)) .recent {
+  .hero:not(:focus-within) .recent:not(.held) {
     display: none;
   }
 
@@ -879,7 +892,6 @@
   .tools,
   form,
   .tools button,
-  .subheading,
   .recent {
     display: flex;
     align-items: center;
@@ -897,8 +909,9 @@
     overflow: hidden;
   }
   h2 {
-    font-size: 22px;
-    letter-spacing: -0.04em;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--text-muted);
   }
   button,
   input,
@@ -912,7 +925,8 @@
   }
 
   .hero {
-    gap: 14px;
+    flex-wrap: wrap;
+    gap: 18px 14px;
     margin-bottom: 18px;
   }
   form {
@@ -970,7 +984,7 @@
     background: var(--surface-control);
   }
   .category {
-    max-width: 177px;
+    width: 177px;
   }
   .category.set,
   .link {
@@ -1023,19 +1037,21 @@
   .issue {
     color: var(--error);
   }
-  .subheading {
-    justify-content: space-between;
-    margin: 30px 0 16px;
-  }
   .recent {
+    flex-basis: 100%;
+    min-width: 0;
     gap: 10px;
     flex-wrap: wrap;
   }
   .chip {
-    background: var(--surface);
-    border-radius: 22px;
+    max-width: min(100%, 32ch);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--surface-control);
+    border-radius: var(--pill);
     font-size: 14px;
-    padding: 8px 15px;
+    padding: 7px 14px;
   }
   .chip:hover {
     background: var(--hover);
@@ -1043,7 +1059,7 @@
 
   @media (max-width: 1140px) {
     .hero {
-      gap: 10px;
+      column-gap: 10px;
     }
     .tools button {
       padding: 0 10px;
@@ -1057,6 +1073,7 @@
   }
   @media (max-height: 680px) {
     .hero {
+      row-gap: 12px;
       margin-bottom: 12px;
     }
   }

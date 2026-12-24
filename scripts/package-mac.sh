@@ -21,6 +21,7 @@ codesign -f -s - --timestamp=none "$bin/torrentplayer-ffmpeg"
 codesign -f -s - --timestamp=none "$bundle"
 codesign --verify --deep --strict --verbose=2 "$bundle"
 "$bin/torrentplayer-ffmpeg" -version
+COPYFILE_DISABLE=1 tar -czf "$out/DeepCut-$version-macOS-universal.app.tar.gz" -C "$stage" DeepCut.app
 ln -s /Applications "$stage/Applications"
 image="$out/DeepCut-$version-macOS-universal.dmg"
 hdiutil create -ov -fs HFS+ -volname DeepCut -srcfolder "$stage" -format UDZO "$image"

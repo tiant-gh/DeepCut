@@ -90,6 +90,17 @@ type AppInfo = {
 };
 ```
 
+### `check_for_updates` and `install_update`
+
+`check_for_updates()` returns a newer version string or `null` for an up-to-date build.
+It runs at startup and on request. The native side retains the selected GitHub release asset
+and signature. `install_update({ version, progress })` consumes that offer only if `version`
+matches. `progress` is a channel of integer download percentages when the size is known.
+Installation requires a valid signature bound to the release version and restarts the app.
+Both requests use the public-only network bridge. An unavailable check is an error, not `null`.
+Only the local `main` window has `allow-check-for-updates` and `allow-install-update`;
+the webview cannot set an endpoint, installer path, proxy or verification key.
+
 ### `add_torrent_link`
 
 Adds a torrent from a magnet link or an http(s) link to a `.torrent` file, with no files

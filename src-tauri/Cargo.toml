@@ -45,6 +45,7 @@ rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
+tauri-plugin-updater.workspace = true
 thiserror.workspace = true
 # Runs the FFmpeg sidecar that converts Dolby and DTS audio.
 tokio = { workspace = true, features = ["io-util", "process"] }

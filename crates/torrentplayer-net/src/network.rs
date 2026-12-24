@@ -1247,10 +1247,18 @@ impl Network {
         &self,
         builder: reqwest::ClientBuilder,
     ) -> Result<reqwest::ClientBuilder, NetError> {
+        Ok(builder.proxy(self.public_http_proxy()?))
+    }
+
+    /// The same public-only bridge for clients with an infallible builder callback.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `reqwest` rejects the proxy settings.
+    pub fn public_http_proxy(&self) -> Result<reqwest::Proxy, NetError> {
         let url = self.bridge_url(bridge::PUBLIC_USER, "socks5h");
-        let proxy = reqwest::Proxy::all(url.as_str())
-            .map_err(|e| NetError::Http(format!("could not configure the HTTP proxy: {e}")))?;
-        Ok(builder.proxy(proxy))
+        reqwest::Proxy::all(url.as_str())
+            .map_err(|e| NetError::Http(format!("could not configure the HTTP proxy: {e}")))
     }
 
     /// The bridge as a `socks5://user:token@127.0.0.1:port` URL, for librqbit's

@@ -64,7 +64,7 @@ const SECRETS_RETRY_MAX: Duration = Duration::from_secs(5 * 60);
 /// Managed state: the network manager.
 #[derive(Clone)]
 pub(crate) struct NetworkState {
-    network: Network,
+    pub(crate) network: Network,
     /// The latest public addresses, for the status bar.
     public_ip: Arc<Mutex<Option<PublicIp>>>,
 }

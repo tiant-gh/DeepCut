@@ -71,6 +71,7 @@
     <select
       class="drift-menu"
       aria-label="Episode"
+      title={episodeName(selected, info)}
       value={selected}
       {disabled}
       onchange={(e) => {
@@ -83,17 +84,13 @@
 </div>
 
 <style>
-  .episodes,
-  .options {
+  .episodes {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-  }
-  .episodes {
     margin: 0 0 18px;
     justify-content: space-between;
-    container-type: inline-size;
   }
   strong {
     font-size: 19px;
@@ -117,6 +114,8 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    min-height: var(--compact);
+    padding: 0 11px 0 14px;
     font: 560 13px/1.3 var(--font-ui);
     color: var(--secondary);
     font-variant-numeric: tabular-nums;
@@ -124,8 +123,6 @@
     white-space: nowrap;
   }
   button.latest {
-    min-height: var(--compact);
-    padding: 0 11px 0 14px;
     background: var(--surface-control);
     border-radius: var(--pill);
     border: none;
@@ -142,24 +139,14 @@
     stroke-linejoin: round;
   }
   .options {
-    max-width: 100%;
-    flex: 0 1 auto;
+    display: grid;
+    grid-template-columns: min(42%, 140px) minmax(0, 1fr);
+    gap: 10px;
+    width: min(100%, 490px);
   }
   select {
-    max-width: min(340px, 100%);
+    width: 100%;
     min-width: 0;
     text-overflow: ellipsis;
-  }
-  @container (width < 540px) {
-    .options {
-      flex-wrap: nowrap;
-      width: 100%;
-    }
-    select:first-child {
-      flex: none;
-    }
-    select:last-child {
-      flex: 1;
-    }
   }
 </style>

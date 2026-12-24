@@ -21,6 +21,8 @@ env:
 
 jobs:
   build:
+    env:
+      TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +46,10 @@ jobs:
           npm ci --prefix ui
           version=$(node -p 'require("./ui/package.json").version')
           grep -Fqx "version = \"$version\"" Cargo.toml
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+            : "${TAURI_SIGNING_PUBLIC_KEY:?Set the updater public key before releasing}"
+          fi
           npm --prefix ui run check
           npm --prefix ui test
       - name: Build Windows playback helper and installer
@@ -97,6 +102,18 @@ jobs:
           pattern: DeepCut-*
           merge-multiple: true
           path: installers
+      - name: Install the pinned Tauri signer
+        run: npm ci --prefix ui --ignore-scripts
+      - name: Sign the final Windows installer and universal Mac app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Missing updater signing key}"
+          version=$(node -p 'require("./ui/package.json").version')
+          for asset in Windows-x64-Setup.exe macOS-universal.app.tar.gz; do
+            ui/node_modules/.bin/tauri signer sign --app-version "$version" "installers/DeepCut-$version-$asset"
+          done
       - name: Stage verified installers and checksums for release
         working-directory: installers
         env:
@@ -105,4 +122,4 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           node ../scripts/release-manifest.mjs . "$TAG"
-          gh release create "$TAG" --verify-tag --draft --title "DeepCut $TAG" --notes "See https://github.com/$GH_REPO/blob/$TAG/INSTALL.md for installation and verification. Built on TorrentPlayer." DeepCut-*.exe DeepCut-*.dmg ffmpeg-*.tar.xz install.json SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --draft --title "DeepCut $TAG" --notes "See https://github.com/$GH_REPO/blob/$TAG/INSTALL.md for installation and verification. Built on TorrentPlayer." DeepCut-*.exe DeepCut-*.dmg DeepCut-*.app.tar.gz ffmpeg-*.tar.xz install.json latest.json SHA256SUMS.txt

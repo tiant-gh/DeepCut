@@ -38,6 +38,7 @@ mod settings;
 mod sources;
 mod subtitles;
 mod thumbnails;
+mod updates;
 mod window;
 
 use std::path::PathBuf;
@@ -121,6 +122,8 @@ pub fn run() -> anyhow::Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting DeepCut");
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default())
         .setup(move |app| {
             let folders = Folders::resolve(app)?;
             let settings = settings::SettingsState::load(
@@ -166,6 +169,8 @@ pub fn run() -> anyhow::Result<()> {
         .on_window_event(window::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            updates::check_for_updates,
+            updates::install_update,
             privacy::unlock_adult_content,
             privacy::lock_adult_content,
             search::find_poster,

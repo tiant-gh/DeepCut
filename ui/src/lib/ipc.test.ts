@@ -3,7 +3,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invoke = vi.fn();
-vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+class FakeChannel {
+  onmessage: (percent: number) => void = () => undefined;
+}
+vi.mock('@tauri-apps/api/core', () => ({ invoke, Channel: FakeChannel }));
 
 const ipc = await import('./ipc');
 
@@ -24,6 +27,36 @@ describe('getAppInfo', () => {
     invoke.mockRejectedValue(new Error('command app_info not allowed'));
 
     await expect(ipc.getAppInfo()).rejects.toThrow('not allowed');
+  });
+});
+
+describe('software updates', () => {
+  it('only installs the offered version after saving, and requires a fresh check after failure', async () => {
+    const { checkUpdates, installAndRestart, updates } = await import('./updates.svelte');
+    const save = vi.fn(() => Promise.resolve());
+    invoke
+      .mockResolvedValueOnce('0.5.0')
+      .mockImplementationOnce((_command: string, { progress }: { progress: FakeChannel }) => {
+        expect(save).toHaveBeenCalledTimes(1);
+        progress.onmessage(52);
+        return Promise.reject(new Error('Verification failed'));
+      });
+    await Promise.all([checkUpdates(), checkUpdates()]);
+    expect(invoke.mock.calls).toEqual([['check_for_updates']]);
+    expect(updates.version).toBe('0.5.0');
+
+    await Promise.all([installAndRestart(save), installAndRestart(save)]);
+    expect(invoke.mock.calls[1]).toMatchObject(['install_update', { version: '0.5.0' }]);
+    expect(updates.percent).toBe(52);
+    expect(updates.error).toBe('Verification failed');
+    await installAndRestart(save);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledTimes(2);
+
+    invoke.mockResolvedValueOnce(null);
+    await checkUpdates();
+    expect(updates.error).toBeNull();
+    expect(updates.version).toBeNull();
   });
 });
 

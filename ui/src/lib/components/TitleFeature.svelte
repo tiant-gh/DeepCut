@@ -70,18 +70,17 @@
         {:else if info?.description}<p class="summary">{info.description}</p>
         {:else if info?.cast}<p class="summary">With {info.cast}</p>{/if}
         {#if detail || !info?.description}
-          <p class="availability">
-            {[
-              current.episode ? episodeName(current.episode, info) : null,
-              current.rows.length
-                ? String(current.rows.length) + (current.rows.length === 1 ? ' source' : ' sources')
-                : null,
-              ...new Set(current.rows.map((r) => r.quality.resolution).filter(Boolean)),
-              current.rows.length === 1 && row?.sizeBytes ? formatBytes(row.sizeBytes) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          {@const availability = [
+            current.episode ? episodeName(current.episode, info) : null,
+            current.rows.length
+              ? String(current.rows.length) + (current.rows.length === 1 ? ' source' : ' sources')
+              : null,
+            ...new Set(current.rows.map((r) => r.quality.resolution).filter(Boolean)),
+            current.rows.length === 1 && row?.sizeBytes ? formatBytes(row.sizeBytes) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          <p class="availability" title={availability}>{availability}</p>
         {/if}
         {#if detail && info?.cast && info.description}<p class="cast">{info.cast}</p>{/if}
         {#if detail}<TitleLinks {info} title={current.title} />{/if}
@@ -255,6 +254,10 @@
     line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+  .spot:not(.detail) h2 {
+    line-height: 1.32;
+    margin-block: 3px;
   }
   .cast,
   .availability,
@@ -467,5 +470,16 @@
   }
   .detail .actions {
     margin-top: 14px;
+    flex-wrap: nowrap;
+  }
+  .detail .primary {
+    flex: none;
+    min-width: 180px;
+  }
+  .detail .availability,
+  .detail small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 </style>

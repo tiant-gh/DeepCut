@@ -36,13 +36,14 @@
 
   interface Props {
     onBack: () => void;
+    saveQueue: () => Promise<void>;
     /** The embedded player has no main navigation bar. */
     backLabel?: string;
     /** The section shown first. */
     section?: SettingsSection;
   }
 
-  let { onBack, section = 'playback', backLabel }: Props = $props();
+  let { onBack, saveQueue, section = 'playback', backLabel }: Props = $props();
 
   type SectionId = SettingsSection;
 
@@ -308,7 +309,11 @@
         {:else if active === 'advanced'}
           <AdvancedSection settings={local} {view} {errors} {update} onView={showSaved} />
         {:else}
-          <AboutSection />
+          <AboutSection
+            save={async () => {
+              await Promise.all([saver.flush(), saveQueue()]);
+            }}
+          />
         {/if}
       {/if}
     </div>

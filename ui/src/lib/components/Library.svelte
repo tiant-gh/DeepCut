@@ -827,7 +827,7 @@
   }
   .copy h2 {
     font-size: clamp(38px, 4.1vw, 82px);
-    line-height: 1.1;
+    line-height: 1.32;
     letter-spacing: -0.035em;
     margin: 11px 0 10px;
     font-weight: 650;

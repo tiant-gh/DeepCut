@@ -78,6 +78,7 @@
     /** `Continuing from 12:34`: shown over the video for a while, with "Start over". */
     resumeChip?: string | null;
     onBack: () => void;
+    saveQueue: () => Promise<void>;
     /** The video played to its end (it stays there; nothing plays next on its own). */
     onEnded?: () => void;
     /** The position changed; `duration` is NaN until known. */
@@ -109,6 +110,7 @@
     startAt = 0,
     resumeChip = null,
     onBack,
+    saveQueue,
     onEnded,
     onTime,
     onCover,
@@ -1698,6 +1700,9 @@
         section={settingsSection}
         backLabel="Back to the video"
         onBack={closeSettings}
+        saveQueue={async () => {
+          await Promise.all([checkpoint(), saveQueue()]);
+        }}
       />
     </div>
   {/if}

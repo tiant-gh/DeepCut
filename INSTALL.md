@@ -25,20 +25,22 @@ Get **SHA256SUMS.txt** from the **same release**. Compare the entire hash beside
 Mac, in Terminal:
 
 ```sh
-shasum -a 256 "$HOME/Downloads/DeepCut-0.4.0-macOS-universal.dmg"
+shasum -a 256 "$HOME/Downloads/DeepCut-0.5.0-macOS-universal.dmg"
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "$env:USERPROFILE\Downloads\DeepCut-0.4.0-Windows-x64-Setup.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath "$env:USERPROFILE\Downloads\DeepCut-0.5.0-Windows-x64-Setup.exe"
 ```
 
 If the hashes differ, don’t open the file. Download it again from [DeepCut releases](https://github.com/tiant-gh/DeepCut/releases).
 
 ## Updating and removing the app
 
-Quit DeepCut before updating. Replace the app in Applications on Mac, or run the newer setup on Windows. Keep your existing library, download folders, and settings in place. Each computer has its own library.
+DeepCut checks GitHub Releases at startup. Select **Update available** or open **Settings → About → Check for updates**. When you’re ready to stop playback, choose **Install and restart**. DeepCut verifies the signed update before installing it. On Mac, run DeepCut from Applications, not the disk image.
+
+If your version has no update button (including 0.4.0), install the first updater-enabled release manually. Quit DeepCut, then replace the app in Applications on Mac or run the newer setup on Windows. Keep your existing library, download folders, and settings in place. Each computer has its own library.
 
 To uninstall, quit the app, then move DeepCut from Applications to the Trash on Mac or uninstall it from **Settings → Apps** on Windows. Removing the app and deleting downloaded media are separate actions. **Delete** in the DeepCut library removes the corresponding files.
 

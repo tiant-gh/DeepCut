@@ -92,6 +92,7 @@
   import { preloadTarget, shouldPreloadNext } from './lib/upnext';
   import { TorrentLoads, torrentLoadKeys } from './lib/torrent-loads';
   import { Toasts, type Toast } from './lib/toasts';
+  import { checkUpdates } from './lib/updates.svelte';
 
   /** The video open in the player (it may be hidden while the user browses). */
   interface NowPlaying {
@@ -1322,6 +1323,7 @@
   }
 
   onMount(() => {
+    void checkUpdates();
     const stopAdultLock = followAdultLock(applyVisibility);
     function storageFailure() {
       showToast('Could not save your library changes on this device.', { error: true });
@@ -1398,6 +1400,9 @@
         : view.name !== 'library' && canGoBack(history)}
       onBack={goBack}
       onNavigate={onRail}
+      onUpdate={() => {
+        openSettings('about');
+      }}
       {transfersOpen}
       onTransfers={() => {
         transfersOpen = true;
@@ -1523,7 +1528,7 @@
             }}
           />
         {:else if view.name === 'settings'}
-          <SettingsPage section={view.section} onBack={goBack} />
+          <SettingsPage section={view.section} onBack={goBack} saveQueue={() => saver.flush()} />
         {:else if view.name === 'player'}
           <div class="watch">
             <div class="stage" bind:this={stageEl}>
@@ -1532,6 +1537,7 @@
                 {#key playing.stream.streamId}
                   <Player
                     bind:this={player}
+                    saveQueue={() => saver.flush()}
                     stream={playing.stream}
                     media={{
                       ...identity(playing.torrent),
@@ -1689,6 +1695,7 @@
   }
 
   .view.underlay {
+    scrollbar-gutter: stable;
     margin-top: calc(-1 * var(--window-row, 72px));
     padding-top: var(--window-row, 72px);
     scroll-padding-top: calc(var(--window-row, 72px) + 10px);

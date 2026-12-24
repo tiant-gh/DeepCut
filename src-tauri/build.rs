@@ -24,6 +24,8 @@ fn main() {
     let attributes = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(&[
             "app_info",
+            "check_for_updates",
+            "install_update",
             "unlock_adult_content",
             "lock_adult_content",
             "find_poster",

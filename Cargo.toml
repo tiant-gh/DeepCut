@@ -4,7 +4,7 @@ members = ["crates/*", "src-tauri"]
 exclude = ["vendor/librqbit-dht", "vendor/librqbit-tracker-comms", "vendor/tokio-wireguard"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT OR Apache-2.0"
@@ -79,6 +79,8 @@ socket2 = { version = "0.6", features = ["all"] }
 subtle = "2.6"
 tauri = { version = "2.12", features = [] }
 tauri-build = { version = "2.7", features = [] }
+# Signed native installers. Use the managed network bridge rather than system proxies.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 tempfile = "3.20"
 thiserror = "2.0.17"
 tokio = { version = "1.47", features = ["fs", "macros", "net", "rt-multi-thread", "sync", "time"] }

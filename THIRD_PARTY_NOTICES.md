@@ -27,7 +27,7 @@ added here then.
 
 ### Number of crates per license
 
-- MIT License: 588
+- MIT License: 596
 - Apache License 2.0: 23
 - ISC License: 21
 - Unicode License v3: 19
@@ -3246,6 +3246,7 @@ Used by:
 - [cc 1.8.0](https://github.com/rust-lang/cc-rs)
 - [cfg-if 1.0.5](https://github.com/rust-lang/cfg-if)
 - [cmake 0.1.58](https://github.com/rust-lang/cmake-rs)
+- [filetime 0.2.30](https://github.com/alexcrichton/filetime)
 - [find-msvc-tools 0.1.14](https://github.com/rust-lang/cc-rs)
 - [futures-timer 3.0.4](https://github.com/async-rs/futures-timer)
 - [jobserver 0.1.35](https://github.com/rust-lang/jobserver-rs)
@@ -8060,9 +8061,11 @@ Used by:
 - [tauri-build 2.7.3](https://github.com/tauri-apps/tauri)
 - [tauri-codegen 2.7.3](https://github.com/tauri-apps/tauri)
 - [tauri-macros 2.7.3](https://github.com/tauri-apps/tauri)
+- [tauri-plugin-updater 2.14.1](https://github.com/tauri-apps/plugins-workspace)
+- [tauri-plugin 2.7.4](https://github.com/tauri-apps/tauri)
 - [tauri-runtime-wry 2.12.2](https://github.com/tauri-apps/tauri)
 - [tauri-runtime 2.12.2](https://github.com/tauri-apps/tauri)
-- [tauri-utils 2.10.2](https://github.com/tauri-apps/tauri)
+- [tauri-utils 2.10.4](https://github.com/tauri-apps/tauri)
 - [tauri 2.12.4](https://github.com/tauri-apps/tauri)
 
 ```text
@@ -9406,6 +9409,7 @@ Used by:
 - [jni-macros 0.22.4](https://github.com/jni-rs/jni-rs)
 - [jni-sys-macros 0.4.1](https://github.com/jni-rs/jni-sys)
 - [jni 0.22.4](https://github.com/jni-rs/jni-rs)
+- [minisign-verify 0.3.2](https://github.com/jedisct1/rust-minisign-verify) — Copyright (c) 2019-2026 Frank Denis, (c) 2006-2009 Graydon Hoare, (c) 2009-2013 Mozilla Foundation
 - [ndk-context 0.1.1](https://github.com/rust-windowing/android-ndk-rs)
 - [ndk-sys 0.6.0+11769913](https://github.com/rust-mobile/ndk)
 - [ndk 0.9.0](https://github.com/rust-mobile/ndk)
@@ -9420,14 +9424,17 @@ Used by:
 - [objc2-encode 4.1.0](https://github.com/madsmtm/objc2)
 - [objc2-exception-helper 0.1.1](https://github.com/madsmtm/objc2)
 - [objc2-foundation 0.3.2](https://github.com/madsmtm/objc2)
+- [objc2-osa-kit 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2-quartz-core 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2-ui-kit 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2-user-notifications 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2-web-kit 0.3.2](https://github.com/madsmtm/objc2)
 - [objc2 0.6.5](https://github.com/madsmtm/objc2)
+- [osakit 0.3.1](https://github.com/mdevils/rust-osakit) — Copyright (c) 2024 Marat Dulin
 - [r-efi 5.3.0](https://github.com/r-efi/r-efi)
 - [r-efi 6.0.0](https://github.com/r-efi/r-efi)
 - [rustls-platform-verifier-android 0.2.0](https://github.com/rustls/rustls-platform-verifier)
+- [tar 0.4.47](https://github.com/composefs/tar-rs) — Copyright (c) The tar-rs Project Contributors
 - [ts-rs-macros 12.0.1](https://github.com/Aleph-Alpha/ts-rs)
 - [ts-rs 12.0.1](https://github.com/Aleph-Alpha/ts-rs)
 - [webview2-com-macros 0.8.1](https://github.com/wravery/webview2-rs)
@@ -9467,6 +9474,7 @@ Used by:
 - [windows_x86_64_gnullvm 0.52.6](https://github.com/microsoft/windows-rs)
 - [windows_x86_64_msvc 0.42.2](https://github.com/microsoft/windows-rs)
 - [windows_x86_64_msvc 0.52.6](https://github.com/microsoft/windows-rs)
+- [xattr 1.6.1](https://github.com/Stebalien/xattr) — Copyright (c) 2015 Steven Allen
 
 ```text
 MIT License

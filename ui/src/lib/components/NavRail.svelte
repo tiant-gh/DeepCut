@@ -3,6 +3,7 @@
   import { shortcut, windows } from '../platform';
   import { lockAdult } from '../adult';
   import { shelf } from '../shelf.svelte';
+  import { updates } from '../updates.svelte';
   import type { ViewName } from '../nav';
   let {
     current,
@@ -10,6 +11,7 @@
     onTransfers,
     onBack,
     onNavigate,
+    onUpdate,
     showBack,
   }: {
     current: ViewName;
@@ -17,6 +19,7 @@
     onTransfers: () => void;
     onBack: () => void;
     onNavigate: (v: ViewName) => void;
+    onUpdate: () => void;
     showBack: boolean;
   } = $props();
 </script>
@@ -50,6 +53,11 @@
     >
   </div>
   <div class="space" data-tauri-drag-region="deep"></div>
+  {#if updates.version && current !== 'settings'}
+    <button class="action" title={'DeepCut ' + updates.version} onclick={onUpdate}
+      >{updates.installing ? 'Updating…' : 'Update available'}</button
+    >
+  {/if}
   <div class="glass-icons">
     {#if shelf.allow}<button
         class="round"

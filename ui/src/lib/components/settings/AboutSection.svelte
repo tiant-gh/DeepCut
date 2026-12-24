@@ -3,7 +3,9 @@
   import { onMount } from 'svelte';
   import { getAppInfo, type AppInfo } from '../../ipc';
   import { licenseSummary } from '../../settings';
+  import { checkUpdates, installAndRestart, updates } from '../../updates.svelte';
 
+  let { save }: { save: () => Promise<void> } = $props();
   let info = $state<AppInfo | null>(null);
   let notices = $state<string | null>(null);
   let showNotices = $state(false);
@@ -41,6 +43,38 @@
     <dt>Based on</dt>
     <dd>TorrentPlayer 0.3.3 · torrentplayer.io</dd>
   </dl>
+  <h4>Software updates</h4>
+  <p class="intro" role="status">
+    {#if updates.installing}
+      {updates.percent === 100
+        ? 'Verifying and installing…'
+        : `Downloading DeepCut ${updates.version ?? ''}…`}
+    {:else if updates.checking}
+      Checking for updates…
+    {:else if updates.error}
+      {updates.error}
+    {:else if updates.version}
+      DeepCut {updates.version} is available. Installing will stop playback and restart the app.
+    {:else}
+      DeepCut is up to date.
+    {/if}
+  </p>
+  {#if updates.installing}
+    <progress aria-label="Update download" max="100" value={updates.percent ?? undefined}
+    ></progress>
+  {:else}
+    <button type="button" disabled={updates.checking} onclick={() => void checkUpdates()}
+      >Check for updates</button
+    >
+    {#if updates.version}
+      <button
+        class="primary"
+        type="button"
+        disabled={updates.checking}
+        onclick={() => void installAndRestart(save)}>Install and restart</button
+      >
+    {/if}
+  {/if}
   <h4>Film artwork</h4>
   <p class="intro">
     Tears of Steel, Sintel, Big Buck Bunny and Elephants Dream © Blender Foundation, CC BY. Stills

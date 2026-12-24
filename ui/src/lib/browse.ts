@@ -143,14 +143,16 @@ export function accepts(
   tv: boolean,
   info: TitleInfo | undefined | null,
   year?: number | null,
-) {
+): info is TitleInfo {
   return (
+    !!info?.id &&
+    !!info.title.trim() &&
     (f.tab === 'All' || (tv ? f.tab === 'TV Shows' : f.tab === 'Movies')) &&
-    !info?.restricted &&
-    (!f.genre || !!info?.genres.includes(f.genre)) &&
-    (!f.year || (info?.year ?? year) === f.year) &&
-    (!f.score || (info?.rating ?? 0) >= f.score) &&
-    (!f.region || !!info?.countries?.some((c) => c === f.region || regions[f.region]?.includes(c)))
+    !info.restricted &&
+    (!f.genre || info.genres.includes(f.genre)) &&
+    (!f.year || (info.year ?? year) === f.year) &&
+    (!f.score || (info.rating ?? 0) >= f.score) &&
+    (!f.region || !!info.countries?.some((c) => c === f.region || regions[f.region]?.includes(c)))
   );
 }
 type Target = { title: string; year: number; tv: boolean };

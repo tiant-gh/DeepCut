@@ -8,7 +8,7 @@
  * from Rust by ts-rs into ./bindings and must not be edited by hand.
  */
 
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import type { AppInfo } from './bindings/AppInfo';
 import type { ConvertedStream } from './bindings/ConvertedStream';
 import type { DevAutoplay } from './bindings/DevAutoplay';
@@ -37,8 +37,24 @@ export function getAppInfo(): Promise<AppInfo> {
   return invoke<AppInfo>('app_info');
 }
 
+export function checkForUpdates(): Promise<string | null> {
+  return invoke<string | null>('check_for_updates');
+}
+
+export function installUpdate(
+  version: string,
+  onProgress: (percent: number) => void,
+): Promise<void> {
+  const progress = new Channel<number>();
+  progress.onmessage = onProgress;
+  return invoke<undefined>('install_update', { version, progress });
+}
+
 /** Adds a torrent from a magnet link or an http(s) link to a `.torrent` file. */
-export function addTorrentLink(link: string, infoHash: string | null = null): Promise<TorrentSummary> {
+export function addTorrentLink(
+  link: string,
+  infoHash: string | null = null,
+): Promise<TorrentSummary> {
   return invoke<TorrentSummary>('add_torrent_link', { link, infoHash });
 }
 
@@ -314,7 +330,6 @@ export function importWireGuardConfig(text: string, name: string | null): Promis
 
 // --- Progressive search and preloading ----------------------------------------------------
 
-import { Channel } from '@tauri-apps/api/core';
 import type { PlayabilityDto } from './bindings/PlayabilityDto';
 import type { PrefetchedDto } from './bindings/PrefetchedDto';
 import type { PrefetchRequest } from './bindings/PrefetchRequest';

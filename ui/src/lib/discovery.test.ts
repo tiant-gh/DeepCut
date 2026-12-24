@@ -221,6 +221,13 @@ describe('discovery selections', () => {
     poster: 'cover',
     restricted: false,
   };
+  it('waits for a movie or series match without requiring a poster or rating', () => {
+    expect(accepts(defaults, false, undefined, 2026)).toBe(false);
+    expect(accepts(defaults, true, null)).toBe(false);
+    expect(accepts(defaults, false, { ...info, id: '' })).toBe(false);
+    expect(accepts(defaults, true, { ...info, title: ' ' })).toBe(false);
+    expect(accepts(defaults, false, { ...info, poster: null, rating: null })).toBe(true);
+  });
   it('only features a seeded title with real artwork, a plot and a reason', () => {
     const [item] = groupListings(
       [{ ...row('Minari.2020.1080p', 'a'), seeders: 2 }],

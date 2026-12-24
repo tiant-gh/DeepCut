@@ -174,13 +174,9 @@
     for (const i of all) {
       const details = mergeInfo(i.details, info[i.key]);
       if (i.details && details && details.id !== i.details.id) continue;
-      if (
-        !accepts(filters, i.tv, details, i.year) ||
-        marked(details?.title ?? '') ||
-        seen.has(details?.id || i.key)
-      )
+      if (!accepts(filters, i.tv, details, i.year) || marked(details.title) || seen.has(details.id))
         continue;
-      seen.add(details?.id || i.key);
+      seen.add(details.id);
       result.push({ ...i, details });
     }
     return orderGrid(recentFirst(result, currentYear), context);

@@ -6,6 +6,8 @@
   "local": true,
   "permissions": [
     "allow-app-info",
+    "allow-check-for-updates",
+    "allow-install-update",
     "allow-unlock-adult-content",
     "allow-lock-adult-content",
     "allow-find-poster",
