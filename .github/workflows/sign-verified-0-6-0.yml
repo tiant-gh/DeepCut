@@ -1,0 +1,56 @@
+name: Verify and sign DeepCut 0.6.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  draft:
+    if: github.repository == 'tiant-gh/DeepCut' && github.ref == 'refs/heads/main' && github.actor == 'tiant-gh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 71b0851dce38d0601410548f9dd610c6105f962e
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify the release tag, draft and four exact build outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/tiant-gh/DeepCut/commits/v0.6.0 --jq .sha)" = "$(git rev-parse HEAD)"
+          test "$(gh release view v0.6.0 --json isDraft --jq .isDraft)" = true
+          gh release download v0.6.0 --dir installers
+          cd installers
+          test "$(find . -type f | wc -l)" -eq 4
+          sha256sum --strict --check <<'SUMS'
+          b430dc824dd615dbe1658f4be3ca86b85f12efd32a109ce0b45c40b98bdded8b  DeepCut-0.6.0-Windows-x64-Setup.exe
+          56a2f8cd2de7847e1bdf93ed9ce468f02126784a513160cf7c12831f8667d1db  DeepCut-0.6.0-macOS-universal.app.tar.gz
+          9f60e82553314a00a91e89460a0c2e700958a5c6ad6e82ed91815a0e87fd08ec  DeepCut-0.6.0-macOS-universal.dmg
+          8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  ffmpeg-9.0.2.tar.xz
+          SUMS
+      - name: Install the pinned Tauri signer
+        run: npm ci --prefix ui --ignore-scripts
+      - name: Sign the final Windows installer and universal Mac app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Missing updater signing key}"
+          version=$(node -p 'require("./ui/package.json").version')
+          for asset in Windows-x64-Setup.exe macOS-universal.app.tar.gz; do
+            ui/node_modules/.bin/tauri signer sign --app-version "$version" "installers/DeepCut-$version-$asset"
+          done
+      - name: Stage verified installers and checksums for release
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v0.6.0
+        run: |
+          node ../scripts/release-manifest.mjs . "$TAG"
+          gh release upload "$TAG" install.json latest.json SHA256SUMS.txt
